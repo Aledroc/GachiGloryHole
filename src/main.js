@@ -147,12 +147,13 @@ function getBackupConfigPath() {
 }
 
 const DEFAULT_RELAYS = [
+  'tcp://78.154.103.2:10178',
   'tcp://225284.xyz:11010',
-  'tcp://easytier.weiai.org.cn:11010',
-  'tcp://et1.fuis.top:11010'
+  'tcp://easytier.weiai.org.cn:11010'
 ];
 
 const RELAY_POOL = [
+  'tcp://78.154.103.2:10178',
   'tcp://225284.xyz:11010',
   'tcp://easytier.weiai.org.cn:11010',
   'tcp://et1.fuis.top:11010',
@@ -247,6 +248,8 @@ function loadConfig() {
         const relays = Array.isArray(cfg.relayPeers) ? cfg.relayPeers.filter(Boolean) : [];
         if (relays.length === 0 || relays.every(isDeadRelay)) {
           cfg.relayPeers = [...DEFAULT_RELAYS];
+        } else if (!relays.includes('tcp://78.154.103.2:10178')) {
+          cfg.relayPeers = ['tcp://78.154.103.2:10178', ...relays];
         }
         return cfg;
       }

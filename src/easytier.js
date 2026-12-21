@@ -98,7 +98,7 @@ class EasyTierManager extends EventEmitter {
     const hostname = this._sanitizeHostname(config.hostname);
     const peers = Array.isArray(config.peers) && config.peers.length > 0
       ? config.peers.map((p) => String(p).trim()).filter(Boolean)
-      : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010'];
+      : ['tcp://78.154.103.2:10178', 'tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010'];
 
     const args = [
       '--network-name', networkName,
