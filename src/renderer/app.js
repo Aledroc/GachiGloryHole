@@ -322,8 +322,145 @@ $('setupActionBtn').addEventListener('click', async () => {
   }
 });
 
+let audioCtx = null;
+
+function playPopSound() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.1);
+  } catch (_) {}
+}
+
+function playFixSound() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.11);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch (_) {}
+}
+
+function spawnSparks(x, y, color) {
+  const glyphs = ['*', '✦', '·'];
+  for (let i = 0; i < 5; i++) {
+    const el = document.createElement('span');
+    el.className = 'garland-spark';
+    el.textContent = glyphs[i % glyphs.length];
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.color = color;
+    const angle = (Math.PI * 2 * i) / 5 + (Math.random() - 0.5) * 0.5;
+    const dist = 16 + Math.random() * 18;
+    el.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+    el.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist)}px`);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 460);
+  }
+}
+
+function initGarland() {
+  const bar = $('garlandBar');
+  const wrap = $('garlandWrap');
+  const cat = $('repairCat');
+  if (!bar || !wrap || !cat) return;
+
+  const pattern = [
+    { glyph: '●', cls: 'g-red', color: '#ff3b5c' },
+    { glyph: '★', cls: 'g-gold', color: '#fbbf24' },
+    { glyph: '❄', cls: 'g-cyan', color: '#38f2ff' },
+    { glyph: '●', cls: 'g-green', color: '#4ade80' }
+  ];
+
+  const count = 18;
+  bar.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const wire = document.createElement('span');
+    wire.className = 'g-wire';
+    wire.textContent = i === 0 ? '─' : '──';
+    bar.appendChild(wire);
+
+    const p = pattern[i % pattern.length];
+    const bulb = document.createElement('span');
+    bulb.className = `g-bulb ${p.cls}`;
+    bulb.textContent = p.glyph;
+    bulb.dataset.glyph = p.glyph;
+    bulb.dataset.color = p.color;
+    bulb.title = 'Кликни, чтобы лопнуть!';
+    bulb.addEventListener('click', () => {
+      if (bulb.classList.contains('broken')) return;
+      bulb.classList.add('broken');
+      bulb.textContent = '×';
+      playPopSound();
+      const rect = bulb.getBoundingClientRect();
+      spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, p.color);
+      clearTimeout(repairTimer);
+      repairTimer = setTimeout(runRepairCat, 1500);
+    });
+    bar.appendChild(bulb);
+  }
+  const endWire = document.createElement('span');
+  endWire.className = 'g-wire';
+  endWire.textContent = '─';
+  bar.appendChild(endWire);
+
+  let repairTimer = null;
+  let repairing = false;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function runRepairCat() {
+    if (repairing) return;
+    const firstBroken = bar.querySelector('.g-bulb.broken');
+    if (!firstBroken) return;
+
+    repairing = true;
+    cat.style.transition = 'none';
+    cat.style.left = '-80px';
+    cat.classList.remove('hidden');
+    await wait(30);
+    cat.style.transition = 'left 0.45s linear';
+
+    while (true) {
+      const broken = bar.querySelector('.g-bulb.broken');
+      if (!broken) break;
+      const targetLeft = Math.max(0, broken.offsetLeft - 14);
+      cat.style.left = `${targetLeft}px`;
+      await wait(460);
+      broken.classList.remove('broken');
+      broken.textContent = broken.dataset.glyph;
+      playFixSound();
+      const rect = broken.getBoundingClientRect();
+      spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, '#fbbf24');
+      await wait(180);
+    }
+
+    cat.style.left = `${wrap.clientWidth + 20}px`;
+    await wait(500);
+    cat.classList.add('hidden');
+    repairing = false;
+  }
+}
+
 async function init() {
   initSnow();
+  initGarland();
   const [cfg, engine, version] = await Promise.all([
     window.ggh.loadConfig(),
     window.ggh.checkEngine(),
