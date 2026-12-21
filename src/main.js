@@ -9,6 +9,7 @@ const { downloadEasyTier } = require('./downloader');
 app.commandLine.appendSwitch('no-sandbox');
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('disable-dev-shm-usage');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
 }
 
 const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
@@ -101,6 +102,7 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: false,
       preload: path.join(__dirname, 'preload.js')
     }
   });
