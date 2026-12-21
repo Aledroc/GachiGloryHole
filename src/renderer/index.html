@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GachiGloryHole — Winter Gym Edition</title>
+  <title>GachiGloryHole</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,20 +17,17 @@
 
     <header class="header">
       <div class="brand">
-        <pre class="ascii-dumbbell" aria-hidden="true">     <span class="bow">(</span><span class="bow">◡</span><span class="bow">‿</span><span class="bow">◡</span><span class="bow">)</span>
-     <span class="bow">/</span><span class="bow">█</span><span class="bow">█</span><span class="bow">\</span>
-<span class="iron">██</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">═</span><span class="iron">██</span>
-<span class="iron">██</span>        <span class="iron">██</span></pre>
+        <img src="../assets/icon.png" class="brand-icon" alt="GachiGloryHole" />
         <div class="brand-text">
-          <pre class="ascii-logo" aria-label="GachiGloryHole">╔═╗╔═╗╔═╗╦ ╦╦  ╔═╗╦  ╔═╗╦═╗╦ ╦  ╦ ╦╔═╗╦  ╔═╗
-║ ╦╠═╣║  ╠═╣║  ║ ╦║  ║ ║╠╦╝╚╦╝  ╠═╣║ ║║  ║╣
-╚═╝╩ ╩╚═╝╩ ╩╩  ╚═╝╩═╝╚═╝╩╚═ ╩   ╩ ╩╚═╝╩═╝╚═╝</pre>
-          <span class="subtitle" id="appSubtitle">❄ WINTER GYM EDITION • EasyTier LAN ❄</span>
+          <div class="brand-title-row">
+            <h1>GachiGloryHole</h1>
+          </div>
+          <span class="subtitle" id="appSubtitle">❄ Winter Gym Edition • EasyTier LAN ❄</span>
         </div>
       </div>
 
       <div class="header-right">
-        <button id="checkUpdateBtn" class="btn btn-secondary" type="button" style="padding:5px 10px;font-size:12px;">❄ Апдейт</button>
+        <button id="checkUpdateBtn" class="btn btn-secondary btn-sm" type="button">❄ Обновления</button>
         <div id="engineBadge" class="badge badge-muted">Проверка ядра...</div>
         <div id="statusPill" class="status-pill status-offline">
           <span class="dot"></span>
@@ -55,9 +52,9 @@
           <div class="progress-bar" id="updateProgressBar"></div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;">
-        <button id="updateGithubBtn" class="btn btn-secondary" type="button">GitHub</button>
-        <button id="updateActionBtn" class="btn btn-accent hidden" type="button">Скачать</button>
+      <div class="banner-actions">
+        <button id="updateGithubBtn" class="btn btn-secondary btn-sm" type="button">GitHub</button>
+        <button id="updateActionBtn" class="btn btn-accent btn-sm hidden" type="button">Скачать</button>
       </div>
     </section>
 
@@ -69,62 +66,62 @@
           <div class="progress-bar" id="progressBar"></div>
         </div>
       </div>
-      <button id="downloadBtn" class="btn btn-accent">Скачать EasyTier</button>
+      <button id="downloadBtn" class="btn btn-accent btn-sm">Скачать EasyTier</button>
     </section>
 
     <main class="main-grid">
-      <!-- Left Panel: Room -->
+      <!-- Left Sidebar -->
       <section class="card panel-room">
-        <h2 class="card-title">♂ КАЧАЛКА / DUNGEON</h2>
+        <h2 class="card-title">Качалка</h2>
 
         <label class="field">
-          <span>Имя бойца (Boy Next Door)</span>
+          <span>Имя бойца</span>
           <input id="nicknameInput" type="text" placeholder="Billy / Van / Jabroni" maxlength="32" />
         </label>
 
         <label class="field">
-          <span>Название качалки</span>
+          <span>Название комнаты</span>
           <input id="roomInput" type="text" placeholder="winter-dungeon-300" maxlength="64" />
         </label>
 
         <label class="field">
-          <span>Секретный ключ (300$)</span>
+          <span>Секретный ключ</span>
           <div class="input-group">
-            <input id="secretInput" type="password" placeholder="Секретный пароль" maxlength="64" />
+            <input id="secretInput" type="password" placeholder="Пароль комнаты" maxlength="64" />
             <button id="toggleSecretBtn" class="btn btn-icon" type="button" title="Показать/скрыть пароль">👁</button>
           </div>
         </label>
 
+        <div class="row-actions">
+          <button id="createRoomBtn" class="btn btn-secondary" type="button">🏋 Создать</button>
+          <button id="connectBtn" class="btn btn-primary" type="button" style="flex:1.25;">♂ Войти в качалку</button>
+        </div>
+
+        <div class="divider"><span>или по инвайту</span></div>
+
         <label class="field">
-          <span>Инвайт в данжон</span>
           <div class="input-group">
-            <input id="inviteInput" type="text" placeholder="GGH2:... или GGH:..." />
-            <button id="joinByInviteBtn" class="btn btn-secondary" type="button" style="white-space:nowrap;">♂ Ворваться</button>
+            <input id="inviteInput" type="text" placeholder="Код GGH2:... или из буфера" />
+            <button id="joinByInviteBtn" class="btn btn-secondary" type="button" style="white-space:nowrap;">Ворваться</button>
           </div>
         </label>
 
-        <button id="copyInviteBtn" class="btn btn-secondary btn-block" type="button">📋 Позвать братьев (инвайт)</button>
-
-        <div class="row-actions">
-          <button id="createRoomBtn" class="btn btn-secondary" type="button">🏋 Создать качалку</button>
-          <button id="connectBtn" class="btn btn-primary" type="button" style="flex:1;">♂ Войти в качалку</button>
-        </div>
+        <button id="copyInviteBtn" class="btn btn-ghost btn-block" type="button">📋 Позвать братьев (скопировать инвайт)</button>
 
         <div id="errorBox" class="error-box hidden"></div>
 
         <details class="details-box">
-          <summary>⚙ Настройки данжона (Relay)</summary>
+          <summary>⚙ Настройки сети (Relay)</summary>
           <div class="details-body">
             <label class="field">
               <span>Relay / Bootstrap серверы (по одному на строку)</span>
               <textarea id="relaysInput" rows="3" placeholder="tcp://225284.xyz:11010"></textarea>
-              <span style="font-size:11px;color:#64748b;">Если публичный узел недоступен (NXDomain), укажите любой рабочий community-узел EasyTier или свой VPS: tcp://IP:11010</span>
             </label>
             <label class="checkbox-row">
               <input id="latencyFirstInput" type="checkbox" checked />
               <span>Приоритет минимального пинга (latency-first)</span>
             </label>
-            <button id="autoRelayBtn" class="btn btn-secondary btn-block" type="button">⚡ Автоподбор быстрых узлов (по пингу)</button>
+            <button id="autoRelayBtn" class="btn btn-secondary btn-block btn-sm" type="button">⚡ Автоподбор быстрых узлов (по пингу)</button>
           </div>
         </details>
 
@@ -137,11 +134,11 @@
         </div>
       </section>
 
-      <!-- Right Panel: Network -->
+      <!-- Right Main Dashboard -->
       <section class="card panel-network">
         <div class="ip-card">
           <div>
-            <div class="ip-label">♂ Твой LAN IP (Boss of this Gym)</div>
+            <div class="ip-label">Твой виртуальный LAN IP</div>
             <div id="localIpValue" class="ip-value">—</div>
             <div id="activeRoomLabel" class="active-room-label hidden">♂ Качалка: —</div>
           </div>
@@ -149,21 +146,14 @@
         </div>
 
         <div class="peers-header">
-          <h2 class="card-title">♂ Братья в качалке <span id="peersCount" class="count-pill">0</span></h2>
+          <h2 class="card-title">Братья в качалке <span id="peersCount" class="count-pill">0</span></h2>
         </div>
 
         <div id="peersContainer" class="peers-container">
           <div class="empty-state">
-            <pre class="ascii-art-box">         <span class="santa-hat">▲</span>
-        <span class="santa-hat">▲▲▲</span>
-       <span class="santa-hat">▓▓▓▓▓</span>
-       ( •̀ᴗ•́ )        <span class="bow">(◡‿◡)</span>
-    ╭──╯  █  ╰──╮      <span class="bow">/██\</span>
-   (💪)  ███  (💪)  <span class="iron">██══════██</span>
-    ╰───╮███╭───╯  <span class="iron">██      ██</span>
-        │ │ │</pre>
-            <div class="ascii-quote">«♂ Welcome to the Winter Gym, buddy! ♂»</div>
-            <div class="ascii-hint">Создай качалку или ворвись по инвайту, чтобы увидеть братьев и их LAN IP.</div>
+            <img src="../assets/icon.png" class="empty-icon" alt="GachiGloryHole" />
+            <div class="empty-quote">«♂ Welcome to the Winter Gym, buddy! ♂»</div>
+            <div class="empty-hint">Создай комнату или ворвись по инвайту, чтобы увидеть друзей и их виртуальные IP.</div>
           </div>
         </div>
 
@@ -173,7 +163,7 @@
 
     <footer class="logs-drawer">
       <div class="logs-bar" id="logsToggle">
-        <span>&gt;_ Логи качалки (EasyTier)</span>
+        <span>Логи EasyTier</span>
         <div class="logs-bar-actions">
           <button id="copyLogsBtn" class="btn btn-link" type="button">Копировать</button>
           <button id="clearLogsBtn" class="btn btn-link" type="button">Очистить</button>

@@ -211,9 +211,9 @@ function updateStatusUI(status) {
   if (!state.running) {
     const quote = GACHI_QUOTES[Math.floor(Math.random() * GACHI_QUOTES.length)];
     container.innerHTML = `<div class="empty-state">
-      <pre class="ascii-art-box">${EMPTY_GYM_ART}</pre>
-      <div class="ascii-quote">${quote}</div>
-      <div class="ascii-hint">Создай качалку или ворвись по инвайту, чтобы увидеть братьев и их LAN IP.</div>
+      <img src="../assets/icon.png" class="empty-icon" alt="GachiGloryHole" />
+      <div class="empty-quote">${quote}</div>
+      <div class="empty-hint">Создай комнату или ворвись по инвайту, чтобы увидеть друзей и их виртуальные IP.</div>
     </div>`;
     return;
   }
@@ -229,12 +229,16 @@ function updateStatusUI(status) {
     const pingText = isLocal ? '0 мс' : (ms > 0 ? `${ms} мс` : '—');
     const proto = isLocal ? '♂ BOSS' : (p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P'));
     const ipText = p.ipv4 || (isLocal ? localIp : '') || '—';
+    const initial = (p.hostname || '?').trim().charAt(0).toUpperCase() || '?';
     return `
       <div class="peer-row">
-        <div class="peer-name">${escapeHtml(p.hostname)}${isLocal ? ' <span class="count-pill" style="margin-left:6px;color:#38f2ff;border-color:#0ea5e9;">♂ BOSS</span>' : ''}</div>
+        <div class="peer-user">
+          <div class="peer-avatar">${escapeHtml(initial)}</div>
+          <div class="peer-name">${escapeHtml(p.hostname)}${isLocal ? ' <span class="count-pill" style="margin-left:6px;">♂ BOSS</span>' : ''}</div>
+        </div>
         <div class="peer-ip" data-ip="${escapeHtml(ipText === '—' ? '' : ipText)}" title="Нажмите, чтобы скопировать IP">${escapeHtml(ipText)}</div>
         <div class="${pingClass}">${pingText}</div>
-        <div style="font-size:12px;color:#94a3b8;">${escapeHtml(proto)}</div>
+        <div><span class="peer-proto">${escapeHtml(proto)}</span></div>
         <div class="peer-meta">↓ ${formatBytes(p.rxBytes)} / ↑ ${formatBytes(p.txBytes)}</div>
       </div>
     `;
