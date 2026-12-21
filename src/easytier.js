@@ -120,8 +120,6 @@ class EasyTierManager extends EventEmitter {
       args.push('--latency-first');
     }
 
-    args.push('--default-protocol', 'udp', '--multi-thread', '--enable-kcp-proxy', '--need-p2p');
-
     this.currentConfig = { ...config, networkName, hostname, peers };
     this._emitLog('info', `Запуск: easytier-core --network-name "${networkName}" -d --hostname "${hostname}"`);
 
