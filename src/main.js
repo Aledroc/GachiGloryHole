@@ -315,14 +315,15 @@ app.whenReady().then(() => {
       const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
       const escaped = exePath.replace(/'/g, "''");
       const psCmd = `Start-Process -FilePath '${escaped}' -Verb RunAs`;
+      isQuitting = true;
+      app.releaseSingleInstanceLock();
+      if (manager) manager.stop();
       spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCmd], {
         detached: true,
         stdio: 'ignore',
         windowsHide: true
       }).unref();
-      isQuitting = true;
-      if (manager) manager.stop();
-      setTimeout(() => app.quit(), 300);
+      setTimeout(() => app.exit(0), 250);
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err.message };
