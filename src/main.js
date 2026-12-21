@@ -7,6 +7,9 @@ const { EasyTierManager } = require('./easytier');
 const { downloadEasyTier } = require('./downloader');
 
 app.commandLine.appendSwitch('no-sandbox');
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('disable-dev-shm-usage');
+}
 
 const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
 const hasUpdateConfig = app.isPackaged
