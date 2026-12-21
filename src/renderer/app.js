@@ -53,10 +53,75 @@ function escapeHtml(str) {
   }[ch]));
 }
 
+const GACHI_QUOTES = [
+  '«♂ Welcome to the Winter Gym, buddy! ♂»',
+  '«❄ Boss of this Gym желает тебе Нового года! ❄»',
+  '«♂ Oh shit, I’m sorry — за то, что занёс тебе подарков! ♂»',
+  '«🏋 Два этажа ниже — там и новогодний турнир! 🏋»',
+  '«♂ Fuck you, leather snow-man! ♂»'
+];
+
+const EMPTY_GYM_ART = `         <span class="santa-hat">▲</span>
+        <span class="santa-hat">▲▲▲</span>
+       <span class="santa-hat">▓▓▓▓▓</span>
+       ( •̀ᴗ•́ )        <span class="bow">(◡‿◡)</span>
+    ╭──╯  █  ╰──╮      <span class="bow">/██\\</span>
+   (💪)  ███  (💪)  <span class="iron">██══════██</span>
+    ╰───╮███╭───╯  <span class="iron">██      ██</span>
+        │ │ │`;
+
+function initSnow() {
+  const canvas = $('snowCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const glyphs = ['*', '❄', '·', '✦', '+'];
+  const flakes = [];
+  const count = 42;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < count; i++) {
+    flakes.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      speed: 0.35 + Math.random() * 0.9,
+      drift: Math.random() * Math.PI * 2,
+      size: 9 + Math.random() * 7,
+      glyph: glyphs[Math.floor(Math.random() * glyphs.length)],
+      color: Math.random() > 0.35 ? 'rgba(226, 241, 255, 0.55)' : 'rgba(56, 242, 255, 0.5)'
+    });
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const f of flakes) {
+      f.y += f.speed;
+      f.drift += 0.012;
+      f.x += Math.sin(f.drift) * 0.35;
+      if (f.y > canvas.height + 16) {
+        f.y = -16;
+        f.x = Math.random() * canvas.width;
+      }
+      if (f.x > canvas.width + 16) f.x = -16;
+      if (f.x < -16) f.x = canvas.width + 16;
+      ctx.font = `${Math.round(f.size)}px monospace`;
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.glyph, f.x, f.y);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 function renderSavedRooms() {
   const list = $('savedRoomsList');
   if (!state.savedRooms.length) {
-    list.innerHTML = '<div style="font-size:12px;color:#64748b;">Нет сохранённых комнат</div>';
+    list.innerHTML = '<div style="font-size:11px;color:#64748b;">Нет любимых качалок</div>';
     return;
   }
   list.innerHTML = state.savedRooms.map((r, i) => `
@@ -104,13 +169,13 @@ function updateStatusUI(status) {
   pill.classList.remove('status-offline', 'status-connecting', 'status-online');
   if (state.connected) {
     pill.classList.add('status-online');
-    statusText.textContent = 'В сети';
+    statusText.textContent = '♂ В качалке';
   } else if (state.running) {
     pill.classList.add('status-connecting');
-    statusText.textContent = 'Подключение...';
+    statusText.textContent = 'Разогрев...';
   } else {
     pill.classList.add('status-offline');
-    statusText.textContent = 'Отключено';
+    statusText.textContent = 'В раздевалке';
   }
 
   if (status.lastError) {
@@ -118,10 +183,10 @@ function updateStatusUI(status) {
   }
 
   if (state.running) {
-    btn.textContent = 'Отключиться';
+    btn.textContent = '🚪 Выйти из качалки';
     btn.classList.add('is-connected');
   } else {
-    btn.textContent = 'Подключиться';
+    btn.textContent = '♂ Войти в качалку';
     btn.classList.remove('is-connected');
   }
 
@@ -131,7 +196,7 @@ function updateStatusUI(status) {
 
   const roomLabel = $('activeRoomLabel');
   if (state.running && status.roomName) {
-    roomLabel.textContent = `Комната: ${status.roomName}`;
+    roomLabel.textContent = `♂ Качалка: ${status.roomName}`;
     roomLabel.classList.remove('hidden');
   } else {
     roomLabel.classList.add('hidden');
@@ -142,11 +207,16 @@ function updateStatusUI(status) {
 
   const container = $('peersContainer');
   if (!state.running) {
-    container.innerHTML = '<div class="empty-state">Подключитесь к комнате, чтобы увидеть друзей и их виртуальные IP-адреса.</div>';
+    const quote = GACHI_QUOTES[Math.floor(Math.random() * GACHI_QUOTES.length)];
+    container.innerHTML = `<div class="empty-state">
+      <pre class="ascii-art-box">${EMPTY_GYM_ART}</pre>
+      <div class="ascii-quote">${quote}</div>
+      <div class="ascii-hint">Создай качалку или ворвись по инвайту, чтобы увидеть братьев и их LAN IP.</div>
+    </div>`;
     return;
   }
   if (!peers.length) {
-    container.innerHTML = '<div class="empty-state">Запуск узла EasyTier...</div>';
+    container.innerHTML = '<div class="empty-state">🏋 Разогреваем ядро EasyTier...</div>';
     return;
   }
 
@@ -155,11 +225,11 @@ function updateStatusUI(status) {
     const isLocal = Boolean(p.isLocal);
     const pingClass = isLocal ? 'ping-good' : (ms > 0 && ms < 60 ? 'ping-good' : (ms < 140 ? 'ping-mid' : 'ping-bad'));
     const pingText = isLocal ? '0 мс' : (ms > 0 ? `${ms} мс` : '—');
-    const proto = isLocal ? 'Вы' : (p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P'));
+    const proto = isLocal ? '♂ BOSS' : (p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P'));
     const ipText = p.ipv4 || (isLocal ? localIp : '') || '—';
     return `
       <div class="peer-row">
-        <div class="peer-name">${escapeHtml(p.hostname)}${isLocal ? ' <span class="count-pill" style="margin-left:6px;">Вы</span>' : ''}</div>
+        <div class="peer-name">${escapeHtml(p.hostname)}${isLocal ? ' <span class="count-pill" style="margin-left:6px;color:#38f2ff;border-color:#0ea5e9;">♂ BOSS</span>' : ''}</div>
         <div class="peer-ip" data-ip="${escapeHtml(ipText === '—' ? '' : ipText)}" title="Нажмите, чтобы скопировать IP">${escapeHtml(ipText)}</div>
         <div class="${pingClass}">${pingText}</div>
         <div style="font-size:12px;color:#94a3b8;">${escapeHtml(proto)}</div>
@@ -245,13 +315,6 @@ $('setupActionBtn').addEventListener('click', async () => {
     if (res && res.ok) {
       showToast(res.message || 'Настройка завершена!');
       await refreshSetupBanner();
-
-  if (cfg.wasConnected && cfg.lastRoom && state.installed) {
-    showToast(`Автопереподключение к «${cfg.lastRoom}»...`);
-    setTimeout(() => {
-      if (!state.running) startConnection(Boolean(cfg.lastIsHost));
-    }, 800);
-  }
     } else {
       showError(res && res.error ? res.error : 'Не удалось применить разрешения');
       btn.disabled = false;
@@ -260,6 +323,7 @@ $('setupActionBtn').addEventListener('click', async () => {
 });
 
 async function init() {
+  initSnow();
   const [cfg, engine, version] = await Promise.all([
     window.ggh.loadConfig(),
     window.ggh.checkEngine(),
@@ -267,7 +331,7 @@ async function init() {
   ]);
 
   if (version) {
-    $('appSubtitle').textContent = `Виртуальная LAN-сеть • EasyTier • v${version}`;
+    $('appSubtitle').textContent = `❄ WINTER GYM EDITION • EasyTier LAN • v${version} ❄`;
   }
 
   state.installed = engine.installed;
@@ -285,11 +349,11 @@ async function init() {
 
   const badge = $('engineBadge');
   if (engine.installed) {
-    badge.textContent = 'EasyTier готов';
+    badge.textContent = '♂ Ядро в тонусе';
     badge.className = 'badge badge-ok';
     $('downloadBanner').classList.add('hidden');
   } else {
-    badge.textContent = 'Нет движка';
+    badge.textContent = 'Нет ядра';
     badge.className = 'badge badge-warn';
     $('downloadBanner').classList.remove('hidden');
   }
