@@ -7,7 +7,8 @@ const state = {
   platform: '',
   savedRooms: [],
   logsOpen: false,
-  updateState: 'idle'
+  updateState: 'idle',
+  setupMode: 'none'
 };
 
 function showToast(msg) {
@@ -174,6 +175,61 @@ function getRelays() {
     .filter(Boolean);
 }
 
+async function refreshSetupBanner() {
+  const sys = await window.ggh.getSystemStatus();
+  const banner = $('setupBanner');
+  const title = $('setupTitle');
+  const msg = $('setupMsg');
+  const btn = $('setupActionBtn');
+
+  if (sys.platform === 'win32' && !sys.isAdmin) {
+    state.setupMode = 'admin';
+    title.textContent = 'Требуются права администратора';
+    msg.textContent = 'Нужны для создания виртуального адаптера WinTun и настройки Брандмауэра Windows.';
+    btn.textContent = 'Запустить от имени админа';
+    btn.disabled = false;
+    banner.classList.remove('hidden');
+  } else if (sys.platform === 'win32' && sys.isAdmin && !sys.setupDone && state.installed) {
+    state.setupMode = 'permissions';
+    title.textContent = 'Первоначальная настройка';
+    msg.textContent = 'Разрешите EasyTier в Брандмауэре Windows, чтобы друзья видели ваши LAN-серверы.';
+    btn.textContent = 'Разрешить в Брандмауэре';
+    btn.disabled = false;
+    banner.classList.remove('hidden');
+  } else if (sys.platform !== 'win32' && !sys.isAdmin && !sys.setupDone && state.installed) {
+    state.setupMode = 'permissions';
+    title.textContent = 'Права для виртуальной сети';
+    msg.textContent = 'Выдайте cap_net_admin для easytier-core, чтобы запускать приложение без sudo.';
+    btn.textContent = 'Выдать права';
+    btn.disabled = false;
+    banner.classList.remove('hidden');
+  } else {
+    state.setupMode = 'none';
+    banner.classList.add('hidden');
+  }
+}
+
+$('setupActionBtn').addEventListener('click', async () => {
+  const btn = $('setupActionBtn');
+  btn.disabled = true;
+  if (state.setupMode === 'admin') {
+    const res = await window.ggh.relaunchAsAdmin();
+    if (!res || !res.ok) {
+      showError(res && res.error ? res.error : 'Не удалось перезапустить от имени администратора');
+      btn.disabled = false;
+    }
+  } else if (state.setupMode === 'permissions') {
+    const res = await window.ggh.setupPermissions();
+    if (res && res.ok) {
+      showToast(res.message || 'Настройка завершена!');
+      await refreshSetupBanner();
+    } else {
+      showError(res && res.error ? res.error : 'Не удалось применить разрешения');
+      btn.disabled = false;
+    }
+  }
+});
+
 async function init() {
   const [cfg, engine, version] = await Promise.all([
     window.ggh.loadConfig(),
@@ -212,6 +268,8 @@ async function init() {
   $('osTip').textContent = engine.platform === 'win32'
     ? 'Совет (Windows): запускайте GachiGloryHole от имени администратора — это нужно для создания виртуального сетевого адаптера WinTun.'
     : 'Совет (Linux): для работы без sudo выполните один раз: sudo setcap cap_net_admin+ep ./easytier-core';
+
+  await refreshSetupBanner();
 
   window.ggh.onStatus(updateStatusUI);
   window.ggh.onLog(appendLog);

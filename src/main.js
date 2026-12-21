@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, clipboard, shell, dialog } = require('electron');
+const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,13 +9,36 @@ const { downloadEasyTier } = require('./downloader');
 app.commandLine.appendSwitch('no-sandbox');
 
 const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+const hasUpdateConfig = app.isPackaged
+  && !isPortable
+  && fs.existsSync(path.join(process.resourcesPath || '', 'app-update.yml'));
 let autoUpdater = null;
-if (!isPortable) {
+if (hasUpdateConfig) {
   try {
     autoUpdater = require('electron-updater').autoUpdater;
   } catch (err) {
     console.warn('electron-updater unavailable:', err.message);
   }
+}
+
+function checkAdmin() {
+  return new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      execFile('net', ['session'], { windowsHide: true }, (err) => {
+        resolve(!err);
+      });
+    } else {
+      resolve(typeof process.getuid === 'function' && process.getuid() === 0);
+    }
+  });
+}
+
+function execFilePromise(cmd, args) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { windowsHide: true }, (err, stdout, stderr) => {
+      resolve({ ok: !err, stdout: stdout || '', stderr: stderr || '', error: err ? err.message : '' });
+    });
+  });
 }
 
 process.on('uncaughtException', (err) => {
@@ -37,6 +61,7 @@ function getDefaultConfig() {
     lastSecret: '',
     relayPeers: ['tcp://public.easytier.top:11010'],
     latencyFirst: true,
+    setupDone: false,
     savedRooms: []
   };
 }
@@ -139,6 +164,73 @@ app.whenReady().then(() => {
   ipcMain.handle('app:paste', () => clipboard.readText() || '');
 
   ipcMain.handle('app:get-version', () => app.getVersion());
+
+  ipcMain.handle('system:status', async () => {
+    const isAdmin = await checkAdmin();
+    const cfg = loadConfig();
+    const bins = manager.resolveBinaries();
+    return {
+      platform: process.platform,
+      isAdmin,
+      setupDone: Boolean(cfg.setupDone),
+      corePath: bins.corePath || ''
+    };
+  });
+
+  ipcMain.handle('system:relaunch-admin', () => {
+    if (process.platform !== 'win32') return { ok: false, error: 'Доступно только на Windows' };
+    try {
+      const exePath = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+      const escaped = exePath.replace(/'/g, "''");
+      const psCmd = `Start-Process -FilePath '${escaped}' -Verb RunAs`;
+      spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCmd], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true
+      }).unref();
+      if (manager) manager.stop();
+      setTimeout(() => app.quit(), 300);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('system:setup-permissions', async () => {
+    const bins = manager.resolveBinaries();
+    if (!bins.corePath) {
+      return { ok: false, error: 'Сначала скачайте движок EasyTier' };
+    }
+    if (process.platform === 'win32') {
+      const isAdmin = await checkAdmin();
+      if (!isAdmin) {
+        return { ok: false, error: 'Нужны права администратора для настройки Брандмауэра' };
+      }
+      await execFilePromise('netsh', ['advfirewall', 'firewall', 'delete', 'rule', 'name=GachiGloryHole EasyTier']);
+      const rIn = await execFilePromise('netsh', [
+        'advfirewall', 'firewall', 'add', 'rule',
+        'name=GachiGloryHole EasyTier', 'dir=in', 'action=allow',
+        `program=${bins.corePath}`, 'enable=yes'
+      ]);
+      const rOut = await execFilePromise('netsh', [
+        'advfirewall', 'firewall', 'add', 'rule',
+        'name=GachiGloryHole EasyTier', 'dir=out', 'action=allow',
+        `program=${bins.corePath}`, 'enable=yes'
+      ]);
+      if (!rIn.ok || !rOut.ok) {
+        return { ok: false, error: rIn.error || rOut.error || 'Не удалось добавить правила Брандмауэра' };
+      }
+      saveConfig({ setupDone: true });
+      return { ok: true, message: 'Правила Брандмауэра Windows успешно добавлены!' };
+    } else {
+      const res = await execFilePromise('pkexec', ['setcap', 'cap_net_admin+ep', bins.corePath]);
+      if (!res.ok) {
+        return { ok: false, error: res.stderr || res.error || 'Не удалось выдать cap_net_admin' };
+      }
+      saveConfig({ setupDone: true });
+      return { ok: true, message: 'Права cap_net_admin выданы!' };
+    }
+  });
 
   ipcMain.handle('app:open-external', (_event, url) => {
     const safeUrl = String(url || '');
