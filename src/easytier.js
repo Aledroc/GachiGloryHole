@@ -122,6 +122,8 @@ class EasyTierManager extends EventEmitter {
       args.push('--latency-first');
     }
 
+    args.push('-l', 'tcp://0.0.0.0:0', '-l', 'udp://0.0.0.0:0');
+
     this.currentConfig = { ...config, networkName, hostname, peers, ipv4 };
     this._emitLog('info', `Запуск: easytier-core --network-name "${networkName}" --ipv4 ${ipv4} --hostname "${hostname}"`);
 
@@ -129,7 +131,7 @@ class EasyTierManager extends EventEmitter {
       if (process.platform === 'win32') {
         execFileSync('taskkill', ['/F', '/IM', 'easytier-core.exe'], { windowsHide: true, stdio: 'ignore' });
       } else {
-        execFileSync('pkill', ['-x', 'easytier-core'], { stdio: 'ignore' });
+        execFileSync('pkill', ['-9', '-x', 'easytier-core'], { stdio: 'ignore' });
       }
     } catch (_) {}
 
