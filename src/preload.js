@@ -9,6 +9,14 @@ contextBridge.exposeInMainWorld('ggh', {
   saveConfig: (partial) => ipcRenderer.invoke('config:save', partial),
   copyText: (text) => ipcRenderer.invoke('app:copy', text),
   pasteText: () => ipcRenderer.invoke('app:paste'),
+  getVersion: () => ipcRenderer.invoke('app:get-version'),
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdaterStatus: (cb) => {
+    ipcRenderer.on('updater:status', (_e, data) => cb(data));
+  },
   onStatus: (cb) => {
     ipcRenderer.on('engine:status', (_e, data) => cb(data));
   },

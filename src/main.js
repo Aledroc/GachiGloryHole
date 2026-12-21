@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -120,7 +121,91 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:paste', () => clipboard.readText() || '');
 
+  ipcMain.handle('app:get-version', () => app.getVersion());
+
+  ipcMain.handle('app:open-external', (_event, url) => {
+    const safeUrl = String(url || '');
+    if (safeUrl.startsWith('https://github.com/Aledroc/GachiGloryHole')) {
+      return shell.openExternal(safeUrl);
+    }
+    return false;
+  });
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('checking-for-update', () => {
+    sendToRenderer('updater:status', { state: 'checking', message: 'Проверка обновлений...' });
+  });
+  autoUpdater.on('update-available', (info) => {
+    sendToRenderer('updater:status', {
+      state: 'available',
+      version: info.version,
+      message: `Доступна новая версия v${info.version}`
+    });
+  });
+  autoUpdater.on('update-not-available', () => {
+    sendToRenderer('updater:status', {
+      state: 'not-available',
+      message: `У вас установлена последняя версия (v${app.getVersion()})`
+    });
+  });
+  autoUpdater.on('download-progress', (p) => {
+    sendToRenderer('updater:status', {
+      state: 'downloading',
+      percent: Math.round(p.percent || 0),
+      message: `Загрузка обновления... ${Math.round(p.percent || 0)}%`
+    });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    sendToRenderer('updater:status', {
+      state: 'downloaded',
+      version: info.version,
+      percent: 100,
+      message: `Обновление v${info.version} готово к установке`
+    });
+  });
+  autoUpdater.on('error', (err) => {
+    sendToRenderer('updater:status', {
+      state: 'error',
+      message: `Ошибка обновления: ${err ? err.message : 'неизвестная ошибка'}`
+    });
+  });
+
+  ipcMain.handle('updater:check', async () => {
+    if (!app.isPackaged) {
+      return { ok: true, dev: true, message: 'Автообновление работает в собранной версии' };
+    }
+    try {
+      await autoUpdater.checkForUpdates();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('updater:download', async () => {
+    try {
+      await autoUpdater.downloadUpdate();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('updater:install', () => {
+    if (manager) manager.stop();
+    autoUpdater.quitAndInstall();
+    return { ok: true };
+  });
+
   createWindow();
+
+  if (app.isPackaged) {
+    setTimeout(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 3000);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

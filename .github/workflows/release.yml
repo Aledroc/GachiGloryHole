@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           npx electron-builder --win --publish never
-          ls -la dist/
+          Get-ChildItem dist
 
       - name: Build Linux installers
         if: runner.os == 'Linux'
@@ -54,3 +54,5 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.deb
+            dist/latest*.yml
+            dist/*.blockmap

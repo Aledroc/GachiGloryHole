@@ -6,7 +6,8 @@ const state = {
   connected: false,
   platform: '',
   savedRooms: [],
-  logsOpen: false
+  logsOpen: false,
+  updateState: 'idle'
 };
 
 function showToast(msg) {
@@ -174,10 +175,15 @@ function getRelays() {
 }
 
 async function init() {
-  const [cfg, engine] = await Promise.all([
+  const [cfg, engine, version] = await Promise.all([
     window.ggh.loadConfig(),
-    window.ggh.checkEngine()
+    window.ggh.checkEngine(),
+    window.ggh.getVersion()
   ]);
+
+  if (version) {
+    $('appSubtitle').textContent = `Виртуальная LAN-сеть • EasyTier • v${version}`;
+  }
 
   state.installed = engine.installed;
   state.platform = engine.platform;
@@ -214,7 +220,77 @@ async function init() {
     $('downloadMsg').textContent = p.message || 'Загрузка...';
     $('progressBar').style.width = `${p.percent || 0}%`;
   });
+
+  window.ggh.onUpdaterStatus((u) => {
+    state.updateState = u.state;
+    const banner = $('updateBanner');
+    const title = $('updateTitle');
+    const msg = $('updateMsg');
+    const wrap = $('updateProgressWrap');
+    const bar = $('updateProgressBar');
+    const actionBtn = $('updateActionBtn');
+
+    if (u.state === 'checking') {
+      banner.classList.remove('hidden');
+      title.textContent = 'Проверка обновлений';
+      msg.textContent = u.message || 'Проверка...';
+      wrap.classList.add('hidden');
+      actionBtn.classList.add('hidden');
+    } else if (u.state === 'available') {
+      banner.classList.remove('hidden');
+      title.textContent = `Доступно обновление v${u.version}`;
+      msg.textContent = u.message;
+      wrap.classList.add('hidden');
+      actionBtn.textContent = 'Скачать обновление';
+      actionBtn.disabled = false;
+      actionBtn.classList.remove('hidden');
+    } else if (u.state === 'downloading') {
+      banner.classList.remove('hidden');
+      title.textContent = 'Загрузка обновления';
+      msg.textContent = u.message;
+      wrap.classList.remove('hidden');
+      bar.style.width = `${u.percent || 0}%`;
+      actionBtn.classList.add('hidden');
+    } else if (u.state === 'downloaded') {
+      banner.classList.remove('hidden');
+      title.textContent = `Обновление v${u.version} готово`;
+      msg.textContent = u.message;
+      wrap.classList.add('hidden');
+      actionBtn.textContent = 'Установить и перезапустить';
+      actionBtn.disabled = false;
+      actionBtn.classList.remove('hidden');
+    } else if (u.state === 'not-available') {
+      banner.classList.add('hidden');
+      showToast(u.message || 'Установлена последняя версия');
+    } else if (u.state === 'error') {
+      banner.classList.add('hidden');
+      showToast(u.message || 'Ошибка проверки обновлений');
+    }
+  });
 }
+
+$('checkUpdateBtn').addEventListener('click', async () => {
+  const res = await window.ggh.checkForUpdates();
+  if (res && res.dev) {
+    showToast(res.message);
+  } else if (res && !res.ok) {
+    showToast(`Ошибка: ${res.error}`);
+  }
+});
+
+$('updateGithubBtn').addEventListener('click', () => {
+  window.ggh.openExternal('https://github.com/Aledroc/GachiGloryHole/releases');
+});
+
+$('updateActionBtn').addEventListener('click', async () => {
+  const btn = $('updateActionBtn');
+  if (state.updateState === 'available') {
+    btn.disabled = true;
+    await window.ggh.downloadUpdate();
+  } else if (state.updateState === 'downloaded') {
+    await window.ggh.installUpdate();
+  }
+});
 
 $('downloadBtn').addEventListener('click', async () => {
   const btn = $('downloadBtn');

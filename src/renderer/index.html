@@ -13,11 +13,12 @@
         <div class="logo">GGH</div>
         <div>
           <h1>GachiGloryHole</h1>
-          <span class="subtitle">Виртуальная LAN-сеть • EasyTier</span>
+          <span class="subtitle" id="appSubtitle">Виртуальная LAN-сеть • EasyTier</span>
         </div>
       </div>
 
       <div class="header-right">
+        <button id="checkUpdateBtn" class="btn btn-secondary" type="button" style="padding:5px 10px;font-size:12px;">Обновления</button>
         <div id="engineBadge" class="badge badge-muted">Проверка ядра...</div>
         <div id="statusPill" class="status-pill status-offline">
           <span class="dot"></span>
@@ -25,6 +26,20 @@
         </div>
       </div>
     </header>
+
+    <section id="updateBanner" class="banner hidden">
+      <div class="banner-text">
+        <strong id="updateTitle">Обновление</strong>
+        <p id="updateMsg">Проверка обновлений...</p>
+        <div class="progress-wrap hidden" id="updateProgressWrap">
+          <div class="progress-bar" id="updateProgressBar"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="updateGithubBtn" class="btn btn-secondary" type="button">GitHub</button>
+        <button id="updateActionBtn" class="btn btn-accent hidden" type="button">Скачать</button>
+      </div>
+    </section>
 
     <section id="downloadBanner" class="banner hidden">
       <div class="banner-text">

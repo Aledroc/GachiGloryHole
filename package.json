@@ -1,7 +1,7 @@
 {
   "name": "gachigloryhole",
   "productName": "GachiGloryHole",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cross-platform virtual LAN gaming app powered by EasyTier",
   "author": "Aledroc <Aledroc@users.noreply.github.com>",
   "homepage": "https://github.com/Aledroc/GachiGloryHole",
@@ -13,7 +13,8 @@
     "build:linux": "electron-builder --linux"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16"
+    "adm-zip": "^0.5.16",
+    "electron-updater": "^6.3.9"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -22,6 +23,13 @@
   "build": {
     "appId": "com.gachigloryhole.app",
     "productName": "GachiGloryHole",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Aledroc",
+        "repo": "GachiGloryHole"
+      }
+    ],
     "directories": {
       "output": "dist"
     },
