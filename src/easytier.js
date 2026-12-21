@@ -147,6 +147,13 @@ class EasyTierManager extends EventEmitter {
         const trimmed = line.trim();
         if (trimmed) this._emitLog(level, trimmed);
       }
+      if (text.includes('Failed to create adapter')) {
+        this.lastStatus = {
+          ...this.lastStatus,
+          lastError: 'Нет прав для создания сетевого адаптера WinTun. Нажмите «Перезапустить от имени админа» вверху окна.'
+        };
+        this.emit('status-update', this.lastStatus);
+      }
     };
 
     child.stdout.on('data', (chunk) => handleOutput('info', chunk));

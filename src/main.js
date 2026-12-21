@@ -118,6 +118,10 @@ function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
 }
 
+function getBackupConfigPath() {
+  return path.join(os.homedir(), '.gachigloryhole-config.json');
+}
+
 const DEFAULT_RELAYS = [
   'tcp://225284.xyz:11010',
   'tcp://easytier.weiai.org.cn:11010',
@@ -144,27 +148,33 @@ function isDeadRelay(uri) {
 }
 
 function loadConfig() {
-  const cfgPath = getConfigPath();
-  try {
-    if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-      const cfg = { ...getDefaultConfig(), ...parsed };
-      const relays = Array.isArray(cfg.relayPeers) ? cfg.relayPeers.filter(Boolean) : [];
-      if (relays.length === 0 || relays.every(isDeadRelay)) {
-        cfg.relayPeers = [...DEFAULT_RELAYS];
+  const candidates = [getConfigPath(), getBackupConfigPath()];
+  for (const cfgPath of candidates) {
+    try {
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        const cfg = { ...getDefaultConfig(), ...parsed };
+        const relays = Array.isArray(cfg.relayPeers) ? cfg.relayPeers.filter(Boolean) : [];
+        if (relays.length === 0 || relays.every(isDeadRelay)) {
+          cfg.relayPeers = [...DEFAULT_RELAYS];
+        }
+        return cfg;
       }
-      return cfg;
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
   return getDefaultConfig();
 }
 
 function saveConfig(partial) {
   const current = loadConfig();
   const next = { ...current, ...partial };
+  const serialized = JSON.stringify(next, null, 2);
   const cfgPath = getConfigPath();
   fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
-  fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2), 'utf8');
+  fs.writeFileSync(cfgPath, serialized, 'utf8');
+  try {
+    fs.writeFileSync(getBackupConfigPath(), serialized, 'utf8');
+  } catch (_) {}
   return next;
 }
 
@@ -234,6 +244,13 @@ app.whenReady().then(() => {
   ipcMain.handle('engine:connect', async (_event, payload) => {
     try {
       manager.start(payload);
+      saveConfig({
+        lastRoom: payload.networkName,
+        lastSecret: payload.networkSecret || '',
+        lastIsHost: Boolean(payload.isHost),
+        wasConnected: true,
+        nickname: payload.hostname || loadConfig().nickname
+      });
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err.message };
@@ -280,6 +297,7 @@ app.whenReady().then(() => {
         stdio: 'ignore',
         windowsHide: true
       }).unref();
+      isQuitting = true;
       if (manager) manager.stop();
       setTimeout(() => app.quit(), 300);
       return { ok: true };
@@ -415,13 +433,36 @@ app.whenReady().then(() => {
 
   ipcMain.handle('updater:install', () => {
     if (!autoUpdater) return { ok: false, error: 'Недоступно в portable-версии' };
+    if (manager && manager.running && manager.currentConfig) {
+      saveConfig({
+        wasConnected: true,
+        lastRoom: manager.currentConfig.networkName,
+        lastSecret: manager.currentConfig.networkSecret || '',
+        lastIsHost: Boolean(manager.currentConfig.isHost)
+      });
+    }
+    isQuitting = true;
     if (manager) manager.stop();
-    autoUpdater.quitAndInstall();
+    autoUpdater.quitAndInstall(false, true);
     return { ok: true };
   });
 
   createTray();
   createWindow();
+
+  const startupCfg = loadConfig();
+  if (startupCfg.wasConnected && startupCfg.lastRoom && manager.resolveBinaries().installed) {
+    try {
+      manager.start({
+        hostname: startupCfg.nickname,
+        networkName: startupCfg.lastRoom,
+        networkSecret: startupCfg.lastSecret,
+        peers: startupCfg.relayPeers,
+        latencyFirst: startupCfg.latencyFirst !== false,
+        isHost: Boolean(startupCfg.lastIsHost)
+      });
+    } catch (_) {}
+  }
 
   if (app.isPackaged && autoUpdater) {
     setTimeout(() => {

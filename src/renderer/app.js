@@ -274,11 +274,11 @@ async function refreshSetupBanner() {
   const msg = $('setupMsg');
   const btn = $('setupActionBtn');
 
-  if (sys.platform === 'win32' && !sys.isAdmin && !sys.setupDone) {
+  if (sys.platform === 'win32' && !sys.isAdmin) {
     state.setupMode = 'admin';
-    title.textContent = 'Первоначальная настройка (1 раз)';
-    msg.textContent = 'Один раз нужны права администратора для настройки Брандмауэра Windows. Дальше приложение будет запускаться обычно в трее.';
-    btn.textContent = 'Настроить от имени админа';
+    title.textContent = 'Нужны права администратора для WinTun';
+    msg.textContent = 'Без прав администратора Windows не даёт создать виртуальный адаптер и получить LAN IP («Ожидание IP...»).';
+    btn.textContent = 'Перезапустить от имени админа';
     btn.disabled = false;
     banner.classList.remove('hidden');
   } else if (sys.platform === 'win32' && sys.isAdmin && !sys.setupDone && state.installed) {
