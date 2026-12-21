@@ -118,8 +118,16 @@ function updateStatusUI(status) {
   }
 
   const localIp = status.localIp || '';
-  $('localIpValue').textContent = localIp || '—';
+  $('localIpValue').textContent = localIp || (state.connected ? 'Ожидание IP...' : '—');
   $('copyIpBtn').disabled = !localIp;
+
+  const roomLabel = $('activeRoomLabel');
+  if (state.running && status.roomName) {
+    roomLabel.textContent = `Комната: ${status.roomName}`;
+    roomLabel.classList.remove('hidden');
+  } else {
+    roomLabel.classList.add('hidden');
+  }
 
   const peers = Array.isArray(status.peers) ? status.peers : [];
   $('peersCount').textContent = String(peers.length);
@@ -130,19 +138,21 @@ function updateStatusUI(status) {
     return;
   }
   if (!peers.length) {
-    container.innerHTML = '<div class="empty-state">Вы в комнате! Ожидаем подключения друзей с таким же названием и паролем...</div>';
+    container.innerHTML = '<div class="empty-state">Запуск узла EasyTier...</div>';
     return;
   }
 
   container.innerHTML = peers.map((p) => {
     const ms = Math.round(p.latencyMs || 0);
-    const pingClass = ms > 0 && ms < 60 ? 'ping-good' : (ms < 140 ? 'ping-mid' : 'ping-bad');
-    const pingText = ms > 0 ? `${ms} мс` : '—';
-    const proto = p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P');
+    const isLocal = Boolean(p.isLocal);
+    const pingClass = isLocal ? 'ping-good' : (ms > 0 && ms < 60 ? 'ping-good' : (ms < 140 ? 'ping-mid' : 'ping-bad'));
+    const pingText = isLocal ? '0 мс' : (ms > 0 ? `${ms} мс` : '—');
+    const proto = isLocal ? 'Вы' : (p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P'));
+    const ipText = p.ipv4 || (isLocal ? localIp : '') || '—';
     return `
       <div class="peer-row">
-        <div class="peer-name">${escapeHtml(p.hostname)}</div>
-        <div class="peer-ip" data-ip="${escapeHtml(p.ipv4)}" title="Нажмите, чтобы скопировать IP">${escapeHtml(p.ipv4 || '—')}</div>
+        <div class="peer-name">${escapeHtml(p.hostname)}${isLocal ? ' <span class="count-pill" style="margin-left:6px;">Вы</span>' : ''}</div>
+        <div class="peer-ip" data-ip="${escapeHtml(ipText === '—' ? '' : ipText)}" title="Нажмите, чтобы скопировать IP">${escapeHtml(ipText)}</div>
         <div class="${pingClass}">${pingText}</div>
         <div style="font-size:12px;color:#94a3b8;">${escapeHtml(proto)}</div>
         <div class="peer-meta">↓ ${formatBytes(p.rxBytes)} / ↑ ${formatBytes(p.txBytes)}</div>
@@ -418,27 +428,8 @@ $('saveRoomBtn').addEventListener('click', async () => {
   showToast(`Комната «${name}» сохранена`);
 });
 
-$('createRoomBtn').addEventListener('click', async () => {
+async function startConnection(isHost) {
   showError('');
-  if (state.running) {
-    await window.ggh.disconnect();
-  }
-  const rand = (len) => Math.random().toString(36).slice(2, 2 + len);
-  const name = `ggh-${rand(5)}`;
-  const secret = rand(8);
-  $('roomInput').value = name;
-  $('secretInput').value = secret;
-  await window.ggh.copyText(`GGH:${name}:${secret}`);
-  showToast(`Комната «${name}» создана! Приглашение скопировано.`);
-  $('connectBtn').click();
-});
-
-$('connectBtn').addEventListener('click', async () => {
-  showError('');
-  if (status.lastError) {
-    showError(status.lastError);
-  }
-
   if (state.running) {
     await window.ggh.disconnect();
     return;
@@ -467,12 +458,32 @@ $('connectBtn').addEventListener('click', async () => {
     networkName,
     networkSecret,
     peers,
-    latencyFirst
+    latencyFirst,
+    isHost
   });
 
   if (!res.ok) {
     showError(res.error || 'Не удалось подключиться');
   }
+}
+
+$('createRoomBtn').addEventListener('click', async () => {
+  showError('');
+  if (state.running) {
+    await window.ggh.disconnect();
+  }
+  const rand = (len) => Math.random().toString(36).slice(2, 2 + len);
+  const name = $('roomInput').value.trim() || `ggh-${rand(5)}`;
+  const secret = $('secretInput').value.trim() || rand(8);
+  $('roomInput').value = name;
+  $('secretInput').value = secret;
+  await window.ggh.copyText(`GGH:${name}:${secret}`);
+  showToast(`Комната «${name}» создана! Приглашение скопировано.`);
+  await startConnection(true);
+});
+
+$('connectBtn').addEventListener('click', async () => {
+  await startConnection(false);
 });
 
 $('logsToggle').addEventListener('click', (e) => {

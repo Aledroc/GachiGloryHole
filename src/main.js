@@ -228,7 +228,20 @@ app.whenReady().then(() => {
       saveConfig({ setupDone: true });
       return { ok: true, message: 'Правила Брандмауэра Windows успешно добавлены!' };
     } else {
-      const res = await execFilePromise('pkexec', ['setcap', 'cap_net_admin+ep', bins.corePath]);
+      const userBinDir = path.join(app.getPath('userData'), 'bin');
+      let targetCore = bins.corePath;
+      if (bins.dir !== userBinDir) {
+        fs.mkdirSync(userBinDir, { recursive: true });
+        targetCore = path.join(userBinDir, 'easytier-core');
+        fs.copyFileSync(bins.corePath, targetCore);
+        fs.chmodSync(targetCore, 0o755);
+        if (bins.cliPath) {
+          const targetCli = path.join(userBinDir, 'easytier-cli');
+          fs.copyFileSync(bins.cliPath, targetCli);
+          fs.chmodSync(targetCli, 0o755);
+        }
+      }
+      const res = await execFilePromise('pkexec', ['setcap', 'cap_net_admin+ep', targetCore]);
       if (!res.ok) {
         return { ok: false, error: res.stderr || res.error || 'Не удалось выдать cap_net_admin' };
       }

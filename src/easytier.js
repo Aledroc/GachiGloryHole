@@ -103,9 +103,14 @@ class EasyTierManager extends EventEmitter {
     const args = [
       '--network-name', networkName,
       '--network-secret', networkSecret,
-      '-d',
       '--hostname', hostname
     ];
+
+    if (config.isHost) {
+      args.push('--ipv4', '10.126.126.1');
+    } else {
+      args.push('-d');
+    }
 
     for (const peer of peers) {
       args.push('--peers', peer);
@@ -131,6 +136,7 @@ class EasyTierManager extends EventEmitter {
     this.lastStatus = {
       ...this._emptyStatus(),
       running: true,
+      roomName: networkName,
       hostname
     };
     this.emit('status-update', this.lastStatus);
@@ -195,11 +201,13 @@ class EasyTierManager extends EventEmitter {
 
     let localIp = this.lastStatus.localIp;
     let hostname = this.lastStatus.hostname;
+    let peerId = null;
     let peers = [];
 
     if (nodeRaw) {
       try {
         const node = JSON.parse(nodeRaw);
+        peerId = node.peer_id || null;
         localIp = node.ipv4_addr || (node.virtual_ipv4 && node.virtual_ipv4.address) || localIp;
         if (localIp && typeof localIp === 'object') {
           localIp = localIp.address || '';
@@ -246,15 +254,16 @@ class EasyTierManager extends EventEmitter {
     }
 
     const cleanLocalIp = typeof localIp === 'string' ? localIp.split('/')[0] : '';
-    const connected = Boolean(cleanLocalIp);
+    const connected = Boolean(cleanLocalIp || peerId);
 
     this.connected = connected;
     this.lastStatus = {
       running: this.running,
       connected,
+      roomName: this.currentConfig ? this.currentConfig.networkName : '',
       localIp: cleanLocalIp,
       hostname,
-      peers: peers.filter((p) => !p.isLocal)
+      peers
     };
     this.emit('status-update', this.lastStatus);
   }
