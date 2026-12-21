@@ -13,6 +13,7 @@ class EasyTierManager extends EventEmitter {
     this.pollTimer = null;
     this.running = false;
     this.connected = false;
+    this.stopping = false;
     this.currentConfig = null;
     this.lastStatus = this._emptyStatus();
   }
@@ -126,6 +127,7 @@ class EasyTierManager extends EventEmitter {
     this.process = child;
     this.running = true;
     this.connected = false;
+    this.stopping = false;
     this.lastStatus = {
       ...this._emptyStatus(),
       running: true,
@@ -145,13 +147,19 @@ class EasyTierManager extends EventEmitter {
     child.stderr.on('data', (chunk) => handleOutput('warn', chunk));
 
     child.on('error', (err) => {
-      this._emitLog('error', `Ошибка запуска EasyTier: ${err.message}`);
-      this._cleanup();
+      const msg = `Ошибка запуска EasyTier: ${err.message}`;
+      this._emitLog('error', msg);
+      this._cleanup(msg);
     });
 
     child.on('exit', (code, signal) => {
+      const wasStopping = this.stopping;
       this._emitLog('info', `EasyTier остановлен (code=${code}, signal=${signal || 'none'})`);
-      this._cleanup();
+      if (!wasStopping && code !== 0) {
+        this._cleanup(`EasyTier завершился с ошибкой (код ${code}). Проверьте права администратора и логи.`);
+      } else {
+        this._cleanup('');
+      }
     });
 
     if (bins.cliPath) {
@@ -263,6 +271,7 @@ class EasyTierManager extends EventEmitter {
       return;
     }
 
+    this.stopping = true;
     try {
       if (process.platform === 'win32') {
         spawn('taskkill', ['/pid', String(child.pid), '/f', '/t'], { windowsHide: true });
@@ -273,10 +282,10 @@ class EasyTierManager extends EventEmitter {
       try { child.kill(); } catch (__) {}
     }
 
-    this._cleanup();
+    this._cleanup('');
   }
 
-  _cleanup() {
+  _cleanup(lastError = '') {
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
@@ -284,7 +293,8 @@ class EasyTierManager extends EventEmitter {
     this.process = null;
     this.running = false;
     this.connected = false;
-    this.lastStatus = this._emptyStatus();
+    this.stopping = false;
+    this.lastStatus = { ...this._emptyStatus(), lastError };
     this.emit('status-update', this.lastStatus);
   }
 }

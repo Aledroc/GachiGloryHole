@@ -144,20 +144,18 @@ async function downloadEasyTier(targetDir, onProgress = () => {}) {
     fs.mkdirSync(targetDir, { recursive: true });
 
     const zip = new AdmZip(tempZip);
-    const wanted = new Set(getRequiredFiles().map((f) => f.toLowerCase()));
     const extracted = [];
 
     for (const entry of zip.getEntries()) {
       if (entry.isDirectory) continue;
       const baseName = path.basename(entry.entryName);
-      if (wanted.has(baseName.toLowerCase())) {
-        const outPath = path.join(targetDir, baseName);
-        fs.writeFileSync(outPath, entry.getData());
-        if (process.platform !== 'win32' && (baseName === 'easytier-core' || baseName === 'easytier-cli')) {
-          fs.chmodSync(outPath, 0o755);
-        }
-        extracted.push(outPath);
+      if (!baseName) continue;
+      const outPath = path.join(targetDir, baseName);
+      fs.writeFileSync(outPath, entry.getData());
+      if (process.platform !== 'win32' && (baseName === 'easytier-core' || baseName === 'easytier-cli')) {
+        fs.chmodSync(outPath, 0o755);
       }
+      extracted.push(outPath);
     }
 
     if (!extracted.some((f) => path.basename(f).toLowerCase().startsWith('easytier-core'))) {

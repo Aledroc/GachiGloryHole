@@ -105,6 +105,10 @@ function updateStatusUI(status) {
     statusText.textContent = 'Отключено';
   }
 
+  if (status.lastError) {
+    showError(status.lastError);
+  }
+
   if (state.running) {
     btn.textContent = 'Отключиться';
     btn.classList.add('is-connected');
@@ -414,8 +418,27 @@ $('saveRoomBtn').addEventListener('click', async () => {
   showToast(`Комната «${name}» сохранена`);
 });
 
+$('createRoomBtn').addEventListener('click', async () => {
+  showError('');
+  if (state.running) {
+    await window.ggh.disconnect();
+  }
+  const rand = (len) => Math.random().toString(36).slice(2, 2 + len);
+  const name = `ggh-${rand(5)}`;
+  const secret = rand(8);
+  $('roomInput').value = name;
+  $('secretInput').value = secret;
+  await window.ggh.copyText(`GGH:${name}:${secret}`);
+  showToast(`Комната «${name}» создана! Приглашение скопировано.`);
+  $('connectBtn').click();
+});
+
 $('connectBtn').addEventListener('click', async () => {
   showError('');
+  if (status.lastError) {
+    showError(status.lastError);
+  }
+
   if (state.running) {
     await window.ggh.disconnect();
     return;
