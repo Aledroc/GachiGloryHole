@@ -56,6 +56,19 @@ let manager = null;
 let tray = null;
 let isQuitting = false;
 
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 const TRAY_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVR42mNkoBAwUqifAW8+g4GB4f///wyMjIwM////ZyAGMDExMRAFGIGYkRFHAFVQwj0AZQ6GAQ8fPmRgYGBgYGRkZGBmZmagNWD4T8I+A958hkGMAgC+bB2h4s8L9gAAAABJRU5ErkJggg==';
 
 function createTray() {

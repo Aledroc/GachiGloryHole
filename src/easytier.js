@@ -1,4 +1,4 @@
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const EventEmitter = require('events');
 const fs = require('fs');
 const path = require('path');
@@ -122,6 +122,14 @@ class EasyTierManager extends EventEmitter {
 
     this.currentConfig = { ...config, networkName, hostname, peers };
     this._emitLog('info', `Запуск: easytier-core --network-name "${networkName}" -d --hostname "${hostname}"`);
+
+    try {
+      if (process.platform === 'win32') {
+        execFileSync('taskkill', ['/F', '/IM', 'easytier-core.exe'], { windowsHide: true, stdio: 'ignore' });
+      } else {
+        execFileSync('pkill', ['-x', 'easytier-core'], { stdio: 'ignore' });
+      }
+    } catch (_) {}
 
     const child = spawn(bins.corePath, args, {
       cwd: bins.dir,
