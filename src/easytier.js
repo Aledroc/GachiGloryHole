@@ -256,6 +256,13 @@ class EasyTierManager extends EventEmitter {
     const cleanLocalIp = typeof localIp === 'string' ? localIp.split('/')[0] : '';
     const connected = Boolean(cleanLocalIp || peerId);
 
+    const visiblePeers = peers.filter((p) => {
+      if (p.isLocal) return true;
+      if (p.hostname && p.hostname.startsWith('PublicServer_')) return false;
+      if (!p.ipv4) return false;
+      return true;
+    });
+
     this.connected = connected;
     this.lastStatus = {
       running: this.running,
@@ -263,7 +270,7 @@ class EasyTierManager extends EventEmitter {
       roomName: this.currentConfig ? this.currentConfig.networkName : '',
       localIp: cleanLocalIp,
       hostname,
-      peers
+      peers: visiblePeers
     };
     this.emit('status-update', this.lastStatus);
   }
