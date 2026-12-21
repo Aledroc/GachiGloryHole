@@ -1,10 +1,27 @@
-const { app, BrowserWindow, ipcMain, clipboard, shell } = require('electron');
-const { autoUpdater } = require('electron-updater');
+const { app, BrowserWindow, ipcMain, clipboard, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { EasyTierManager } = require('./easytier');
 const { downloadEasyTier } = require('./downloader');
+
+app.commandLine.appendSwitch('no-sandbox');
+
+const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+let autoUpdater = null;
+if (!isPortable) {
+  try {
+    autoUpdater = require('electron-updater').autoUpdater;
+  } catch (err) {
+    console.warn('electron-updater unavailable:', err.message);
+  }
+}
+
+process.on('uncaughtException', (err) => {
+  try {
+    dialog.showErrorBox('GachiGloryHole — Ошибка запуска', err && err.stack ? err.stack : String(err));
+  } catch (_) {}
+});
 
 let mainWindow = null;
 let manager = null;
@@ -131,50 +148,55 @@ app.whenReady().then(() => {
     return false;
   });
 
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = true;
+  if (autoUpdater) {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
 
-  autoUpdater.on('checking-for-update', () => {
-    sendToRenderer('updater:status', { state: 'checking', message: 'Проверка обновлений...' });
-  });
-  autoUpdater.on('update-available', (info) => {
-    sendToRenderer('updater:status', {
-      state: 'available',
-      version: info.version,
-      message: `Доступна новая версия v${info.version}`
+    autoUpdater.on('checking-for-update', () => {
+      sendToRenderer('updater:status', { state: 'checking', message: 'Проверка обновлений...' });
     });
-  });
-  autoUpdater.on('update-not-available', () => {
-    sendToRenderer('updater:status', {
-      state: 'not-available',
-      message: `У вас установлена последняя версия (v${app.getVersion()})`
+    autoUpdater.on('update-available', (info) => {
+      sendToRenderer('updater:status', {
+        state: 'available',
+        version: info.version,
+        message: `Доступна новая версия v${info.version}`
+      });
     });
-  });
-  autoUpdater.on('download-progress', (p) => {
-    sendToRenderer('updater:status', {
-      state: 'downloading',
-      percent: Math.round(p.percent || 0),
-      message: `Загрузка обновления... ${Math.round(p.percent || 0)}%`
+    autoUpdater.on('update-not-available', () => {
+      sendToRenderer('updater:status', {
+        state: 'not-available',
+        message: `У вас установлена последняя версия (v${app.getVersion()})`
+      });
     });
-  });
-  autoUpdater.on('update-downloaded', (info) => {
-    sendToRenderer('updater:status', {
-      state: 'downloaded',
-      version: info.version,
-      percent: 100,
-      message: `Обновление v${info.version} готово к установке`
+    autoUpdater.on('download-progress', (p) => {
+      sendToRenderer('updater:status', {
+        state: 'downloading',
+        percent: Math.round(p.percent || 0),
+        message: `Загрузка обновления... ${Math.round(p.percent || 0)}%`
+      });
     });
-  });
-  autoUpdater.on('error', (err) => {
-    sendToRenderer('updater:status', {
-      state: 'error',
-      message: `Ошибка обновления: ${err ? err.message : 'неизвестная ошибка'}`
+    autoUpdater.on('update-downloaded', (info) => {
+      sendToRenderer('updater:status', {
+        state: 'downloaded',
+        version: info.version,
+        percent: 100,
+        message: `Обновление v${info.version} готово к установке`
+      });
     });
-  });
+    autoUpdater.on('error', (err) => {
+      sendToRenderer('updater:status', {
+        state: 'error',
+        message: `Ошибка обновления: ${err ? err.message : 'неизвестная ошибка'}`
+      });
+    });
+  }
 
   ipcMain.handle('updater:check', async () => {
     if (!app.isPackaged) {
       return { ok: true, dev: true, message: 'Автообновление работает в собранной версии' };
+    }
+    if (isPortable || !autoUpdater) {
+      return { ok: true, dev: true, message: 'В portable-версии обновляйтесь через кнопку GitHub' };
     }
     try {
       await autoUpdater.checkForUpdates();
@@ -185,6 +207,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('updater:download', async () => {
+    if (!autoUpdater) return { ok: false, error: 'Недоступно в portable-версии' };
     try {
       await autoUpdater.downloadUpdate();
       return { ok: true };
@@ -194,6 +217,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('updater:install', () => {
+    if (!autoUpdater) return { ok: false, error: 'Недоступно в portable-версии' };
     if (manager) manager.stop();
     autoUpdater.quitAndInstall();
     return { ok: true };
@@ -201,7 +225,7 @@ app.whenReady().then(() => {
 
   createWindow();
 
-  if (app.isPackaged) {
+  if (app.isPackaged && autoUpdater) {
     setTimeout(() => {
       autoUpdater.checkForUpdates().catch(() => {});
     }, 3000);
@@ -210,6 +234,8 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}).catch((err) => {
+  dialog.showErrorBox('GachiGloryHole — Ошибка инициализации', err && err.stack ? err.stack : String(err));
 });
 
 app.on('before-quit', () => {
