@@ -785,4 +785,24 @@ $('clearLogsBtn').addEventListener('click', () => {
   $('logsBody').innerHTML = '';
 });
 
+$('autoRelayBtn').addEventListener('click', async () => {
+  const btn = $('autoRelayBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Замер пинга узлов...';
+  try {
+    const res = await window.ggh.benchmarkRelays();
+    if (res && res.ok && Array.isArray(res.relays) && res.relays.length > 0) {
+      $('relaysInput').value = res.relays.map((r) => r.uri).join('\n');
+      showToast(`Подобраны быстрые узлы (лучший: ${res.relays[0].ms} мс)`);
+    } else {
+      showError('Не удалось найти доступные узлы. Попробуйте позже.');
+    }
+  } catch (err) {
+    showError(`Ошибка автоподбора: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Автоподбор быстрых узлов (по пингу)';
+  }
+});
+
 init();

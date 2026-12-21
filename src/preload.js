@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('ggh', {
   downloadEngine: () => ipcRenderer.invoke('engine:download'),
   connect: (payload) => ipcRenderer.invoke('engine:connect', payload),
   disconnect: () => ipcRenderer.invoke('engine:disconnect'),
+  benchmarkRelays: () => ipcRenderer.invoke('engine:benchmark-relays'),
   loadConfig: () => ipcRenderer.invoke('config:load'),
   saveConfig: (partial) => ipcRenderer.invoke('config:save', partial),
   copyText: (text) => ipcRenderer.invoke('app:copy', text),

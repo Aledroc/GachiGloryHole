@@ -3,6 +3,8 @@ const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
+const https = require('https');
 const { EasyTierManager } = require('./easytier');
 const { downloadEasyTier } = require('./downloader');
 
@@ -150,6 +152,72 @@ const DEFAULT_RELAYS = [
   'tcp://et1.fuis.top:11010'
 ];
 
+const RELAY_POOL = [
+  'tcp://225284.xyz:11010',
+  'tcp://easytier.weiai.org.cn:11010',
+  'tcp://et1.fuis.top:11010',
+  'tcp://183.230.36.171:11010',
+  'tcp://et-cn-02.kivotos.online:11010',
+  'tcp://et.sumnight.top:11010',
+  'tcp://net.vpspersonxu.xyz:11010'
+];
+
+function probeTcp(host, port, timeoutMs = 900) {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const socket = new net.Socket();
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish({ uri: `tcp://${host}:${port}`, ms: Date.now() - start }));
+    socket.once('timeout', () => finish(null));
+    socket.once('error', () => finish(null));
+    socket.connect(port, host);
+  });
+}
+
+function fetchJson(url, timeoutMs = 3000) {
+  return new Promise((resolve) => {
+    const req = https.get(url, { timeout: timeoutMs }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch (_) { resolve(null); }
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
+async function fetchLiveRelayPool() {
+  const candidates = new Set(RELAY_POOL);
+  const data = await fetchJson('https://info.qtet.cn/uptime/api/status-page/easytier', 3000);
+  if (data && Array.isArray(data.publicGroupList)) {
+    for (const group of data.publicGroupList) {
+      if (!Array.isArray(group.monitorList)) continue;
+      for (const m of group.monitorList) {
+        const match = String(m.name || '').match(/tcp:\/\/([^:\s（(]+):(\d+)/i);
+        if (match) candidates.add(`tcp://${match[1]}:${match[2]}`);
+      }
+    }
+  }
+  const list = Array.from(candidates).slice(0, 25);
+  const probes = list.map((uri) => {
+    const match = uri.match(/^tcp:\/\/([^:]+):(\d+)$/i);
+    if (!match) return Promise.resolve(null);
+    return probeTcp(match[1], Number(match[2]), 900);
+  });
+  const results = (await Promise.all(probes)).filter(Boolean);
+  results.sort((a, b) => a.ms - b.ms);
+  return results.slice(0, 3);
+}
+
 function getDefaultConfig() {
   return {
     nickname: os.userInfo().username || 'Player',
@@ -283,6 +351,18 @@ app.whenReady().then(() => {
   ipcMain.handle('engine:disconnect', async () => {
     manager.stop();
     return { ok: true };
+  });
+
+  ipcMain.handle('engine:benchmark-relays', async () => {
+    try {
+      const relays = await fetchLiveRelayPool();
+      if (relays.length > 0) {
+        saveConfig({ relayPeers: relays.map((r) => r.uri) });
+      }
+      return { ok: true, relays };
+    } catch (err) {
+      return { ok: false, error: err.message, relays: [] };
+    }
   });
 
   ipcMain.handle('config:load', () => loadConfig());
