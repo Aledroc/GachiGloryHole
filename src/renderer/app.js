@@ -386,24 +386,77 @@ $('toggleSecretBtn').addEventListener('click', () => {
   input.type = input.type === 'password' ? 'text' : 'password';
 });
 
+function encodeInvite(room, secret, relays) {
+  const payload = { r: room, s: secret, p: Array.isArray(relays) ? relays : [] };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  return `GGH2:${b64}`;
+}
+
+function decodeInvite(raw) {
+  const text = String(raw || '').trim();
+  if (text.startsWith('GGH2:')) {
+    try {
+      const json = decodeURIComponent(escape(atob(text.slice(5))));
+      const data = JSON.parse(json);
+      return {
+        room: String(data.r || ''),
+        secret: String(data.s || ''),
+        relays: Array.isArray(data.p) ? data.p.map((x) => String(x).trim()).filter(Boolean) : null
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+  if (text.startsWith('GGH:')) {
+    const [, room, ...rest] = text.split(':');
+    return { room: room || '', secret: rest.join(':') || '', relays: null };
+  }
+  return null;
+}
+
+async function applyInviteAndJoin(raw) {
+  const parsed = decodeInvite(raw);
+  if (!parsed || !parsed.room) {
+    showError('Неверный код приглашения. Нужен формат GGH2:... или GGH:комната:пароль');
+    return;
+  }
+  $('roomInput').value = parsed.room;
+  $('secretInput').value = parsed.secret;
+  if (parsed.relays && parsed.relays.length > 0) {
+    $('relaysInput').value = parsed.relays.join('\n');
+  }
+  $('inviteInput').value = '';
+  showError('');
+  showToast(`Вход в комнату «${parsed.room}»...`);
+  if (state.running) {
+    await window.ggh.disconnect();
+  }
+  await startConnection(false);
+}
+
 $('copyInviteBtn').addEventListener('click', async () => {
   const room = $('roomInput').value.trim();
   const secret = $('secretInput').value.trim();
   if (!room) return showError('Сначала введите название комнаты');
-  await window.ggh.copyText(`GGH:${room}:${secret}`);
+  await window.ggh.copyText(encodeInvite(room, secret, getRelays()));
   showToast('Приглашение скопировано!');
 });
 
 $('pasteInviteBtn').addEventListener('click', async () => {
   const text = (await window.ggh.pasteText()).trim();
-  if (!text.startsWith('GGH:')) {
-    return showError('В буфере обмена нет приглашения формата GGH:комната:пароль');
+  $('inviteInput').value = text;
+  await applyInviteAndJoin(text);
+});
+
+$('joinByInviteBtn').addEventListener('click', async () => {
+  await applyInviteAndJoin($('inviteInput').value);
+});
+
+$('inviteInput').addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    await applyInviteAndJoin($('inviteInput').value);
   }
-  const [, room, ...rest] = text.split(':');
-  $('roomInput').value = room || '';
-  $('secretInput').value = rest.join(':') || '';
-  showError('');
-  showToast(`Вставлена комната «${room}»`);
 });
 
 $('copyIpBtn').addEventListener('click', async () => {
@@ -477,7 +530,7 @@ $('createRoomBtn').addEventListener('click', async () => {
   const secret = $('secretInput').value.trim() || rand(8);
   $('roomInput').value = name;
   $('secretInput').value = secret;
-  await window.ggh.copyText(`GGH:${name}:${secret}`);
+  await window.ggh.copyText(encodeInvite(name, secret, getRelays()));
   showToast(`Комната «${name}» создана! Приглашение скопировано.`);
   await startConnection(true);
 });
