@@ -47,6 +47,23 @@ function execFilePromise(cmd, args) {
   });
 }
 
+async function ensureWindowsLanFirewall() {
+  if (process.platform !== 'win32') return;
+  const isAdmin = await checkAdmin();
+  if (!isAdmin) return;
+  await execFilePromise('netsh', ['advfirewall', 'firewall', 'delete', 'rule', 'name=GachiGloryHole Virtual LAN']);
+  await execFilePromise('netsh', [
+    'advfirewall', 'firewall', 'add', 'rule',
+    'name=GachiGloryHole Virtual LAN', 'dir=in', 'action=allow',
+    'remoteip=10.126.126.0/24', 'profile=any', 'enable=yes'
+  ]);
+  await execFilePromise('netsh', [
+    'advfirewall', 'firewall', 'add', 'rule',
+    'name=GachiGloryHole Virtual LAN', 'dir=out', 'action=allow',
+    'remoteip=10.126.126.0/24', 'profile=any', 'enable=yes'
+  ]);
+}
+
 process.on('uncaughtException', (err) => {
   try {
     dialog.showErrorBox('GachiGloryHole — Ошибка запуска', err && err.stack ? err.stack : String(err));
@@ -450,6 +467,7 @@ app.whenReady().then(() => {
       if (!rIn.ok || !rOut.ok) {
         return { ok: false, error: rIn.error || rOut.error || 'Не удалось добавить правила Брандмауэра' };
       }
+      await ensureWindowsLanFirewall();
       saveConfig({ setupDone: true });
       return { ok: true, message: 'Правила Брандмауэра Windows успешно добавлены!' };
     } else {
@@ -569,6 +587,8 @@ app.whenReady().then(() => {
 
   createTray();
   createWindow();
+
+  ensureWindowsLanFirewall().catch(() => {});
 
   const startupCfg = loadConfig();
   if (startupCfg.wasConnected && startupCfg.lastRoom && manager.resolveBinaries().installed) {
