@@ -71,9 +71,18 @@ if (!gotLock) {
 
 const TRAY_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVR42mNkoBAwUqifAW8+g4GB4f///wyMjIwM////ZyAGMDExMRAFGIGYkRFHAFVQwj0AZQ6GAQ8fPmRgYGBgYGRkZGBmZmagNWD4T8I+A958hkGMAgC+bB2h4s8L9gAAAABJRU5ErkJggg==';
 
+function getAppIcon() {
+  const iconPath = path.join(__dirname, 'assets', 'icon.png');
+  if (fs.existsSync(iconPath)) {
+    const img = nativeImage.createFromPath(iconPath);
+    if (!img.isEmpty()) return img;
+  }
+  return nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+}
+
 function createTray() {
   if (tray) return;
-  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+  const icon = getAppIcon().resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip('GachiGloryHole');
 
@@ -199,8 +208,9 @@ function createWindow() {
     minWidth: 860,
     minHeight: 600,
     show: !startHidden,
-    backgroundColor: '#0d0f17',
+    backgroundColor: '#05080f',
     title: 'GachiGloryHole',
+    icon: getAppIcon(),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
