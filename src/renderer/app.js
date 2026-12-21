@@ -464,14 +464,13 @@ $('copyInviteBtn').addEventListener('click', async () => {
   showToast('Приглашение скопировано!');
 });
 
-$('pasteInviteBtn').addEventListener('click', async () => {
-  const text = (await window.ggh.pasteText()).trim();
-  $('inviteInput').value = text;
-  await applyInviteAndJoin(text);
-});
-
 $('joinByInviteBtn').addEventListener('click', async () => {
-  await applyInviteAndJoin($('inviteInput').value);
+  let code = $('inviteInput').value.trim();
+  if (!code) {
+    code = (await window.ggh.pasteText()).trim();
+    $('inviteInput').value = code;
+  }
+  await applyInviteAndJoin(code);
 });
 
 $('inviteInput').addEventListener('keydown', async (e) => {
