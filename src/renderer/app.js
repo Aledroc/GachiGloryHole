@@ -262,7 +262,7 @@ async function init() {
   $('nicknameInput').value = cfg.nickname || '';
   $('roomInput').value = cfg.lastRoom || '';
   $('secretInput').value = cfg.lastSecret || '';
-  $('relaysInput').value = (cfg.relayPeers || ['tcp://public.easytier.top:11010']).join('\n');
+  $('relaysInput').value = (cfg.relayPeers || ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010']).join('\n');
   $('latencyFirstInput').checked = cfg.latencyFirst !== false;
 
   renderSavedRooms();
@@ -502,7 +502,7 @@ async function startConnection(isHost) {
     nickname,
     lastRoom: networkName,
     lastSecret: networkSecret,
-    relayPeers: peers.length ? peers : ['tcp://public.easytier.top:11010'],
+    relayPeers: peers.length ? peers : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010'],
     latencyFirst
   });
 

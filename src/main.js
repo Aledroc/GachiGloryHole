@@ -58,16 +58,27 @@ function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
 }
 
+const DEFAULT_RELAYS = [
+  'tcp://225284.xyz:11010',
+  'tcp://easytier.weiai.org.cn:11010',
+  'tcp://et1.fuis.top:11010'
+];
+
 function getDefaultConfig() {
   return {
     nickname: os.userInfo().username || 'Player',
     lastRoom: '',
     lastSecret: '',
-    relayPeers: ['tcp://public.easytier.top:11010'],
+    relayPeers: [...DEFAULT_RELAYS],
     latencyFirst: true,
     setupDone: false,
     savedRooms: []
   };
+}
+
+function isDeadRelay(uri) {
+  const s = String(uri || '').toLowerCase();
+  return !s || s.includes('public.easytier.top') || s.includes('public.easytier.cn');
 }
 
 function loadConfig() {
@@ -75,7 +86,12 @@ function loadConfig() {
   try {
     if (fs.existsSync(cfgPath)) {
       const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-      return { ...getDefaultConfig(), ...parsed };
+      const cfg = { ...getDefaultConfig(), ...parsed };
+      const relays = Array.isArray(cfg.relayPeers) ? cfg.relayPeers.filter(Boolean) : [];
+      if (relays.length === 0 || relays.every(isDeadRelay)) {
+        cfg.relayPeers = [...DEFAULT_RELAYS];
+      }
+      return cfg;
     }
   } catch (_) {}
   return getDefaultConfig();
