@@ -132,6 +132,8 @@ function getDefaultConfig() {
     relayPeers: [...DEFAULT_RELAYS],
     latencyFirst: true,
     setupDone: false,
+    wasConnected: false,
+    lastIsHost: false,
     savedRooms: []
   };
 }

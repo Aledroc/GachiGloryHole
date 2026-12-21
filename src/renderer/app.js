@@ -8,7 +8,8 @@ const state = {
   savedRooms: [],
   logsOpen: false,
   updateState: 'idle',
-  setupMode: 'none'
+  setupMode: 'none',
+  lastIsHost: false
 };
 
 function showToast(msg) {
@@ -66,12 +67,19 @@ function renderSavedRooms() {
   `).join('');
 
   list.querySelectorAll('.saved-item-name').forEach((el) => {
-    el.addEventListener('click', () => {
+    el.addEventListener('click', async () => {
       const room = state.savedRooms[Number(el.dataset.idx)];
       if (!room) return;
       $('roomInput').value = room.name;
       $('secretInput').value = room.secret || '';
-      showToast(`Загружена комната «${room.name}»`);
+      if (Array.isArray(room.relays) && room.relays.length > 0) {
+        $('relaysInput').value = room.relays.join('\n');
+      }
+      showToast(`Подключение к комнате «${room.name}»...`);
+      if (state.running) {
+        await window.ggh.disconnect();
+      }
+      await startConnection(Boolean(room.isHost));
     });
   });
 
@@ -237,6 +245,13 @@ $('setupActionBtn').addEventListener('click', async () => {
     if (res && res.ok) {
       showToast(res.message || 'Настройка завершена!');
       await refreshSetupBanner();
+
+  if (cfg.wasConnected && cfg.lastRoom && state.installed) {
+    showToast(`Автопереподключение к «${cfg.lastRoom}»...`);
+    setTimeout(() => {
+      if (!state.running) startConnection(Boolean(cfg.lastIsHost));
+    }, 800);
+  }
     } else {
       showError(res && res.error ? res.error : 'Не удалось применить разрешения');
       btn.disabled = false;
@@ -284,6 +299,13 @@ async function init() {
     : 'Совет (Linux): для работы без sudo выполните один раз: sudo setcap cap_net_admin+ep ./easytier-core';
 
   await refreshSetupBanner();
+
+  if (cfg.wasConnected && cfg.lastRoom && state.installed) {
+    showToast(`Автопереподключение к «${cfg.lastRoom}»...`);
+    setTimeout(() => {
+      if (!state.running) startConnection(Boolean(cfg.lastIsHost));
+    }, 800);
+  }
 
   window.ggh.onStatus(updateStatusUI);
   window.ggh.onLog(appendLog);
@@ -470,11 +492,12 @@ $('saveRoomBtn').addEventListener('click', async () => {
   const name = $('roomInput').value.trim();
   const secret = $('secretInput').value.trim();
   if (!name) return showError('Введите название комнаты для сохранения');
+  const roomData = { name, secret, relays: getRelays(), isHost: state.lastIsHost };
   const existing = state.savedRooms.find((r) => r.name === name);
   if (existing) {
-    existing.secret = secret;
+    Object.assign(existing, roomData);
   } else {
-    state.savedRooms.unshift({ name, secret });
+    state.savedRooms.unshift(roomData);
   }
   await window.ggh.saveConfig({ savedRooms: state.savedRooms });
   renderSavedRooms();
@@ -484,6 +507,7 @@ $('saveRoomBtn').addEventListener('click', async () => {
 async function startConnection(isHost) {
   showError('');
   if (state.running) {
+    await window.ggh.saveConfig({ wasConnected: false });
     await window.ggh.disconnect();
     return;
   }
@@ -498,12 +522,16 @@ async function startConnection(isHost) {
     return showError('Введите название комнаты');
   }
 
+  state.lastIsHost = Boolean(isHost);
+
   await window.ggh.saveConfig({
     nickname,
     lastRoom: networkName,
     lastSecret: networkSecret,
     relayPeers: peers.length ? peers : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010'],
-    latencyFirst
+    latencyFirst,
+    wasConnected: true,
+    lastIsHost: Boolean(isHost)
   });
 
   const res = await window.ggh.connect({
