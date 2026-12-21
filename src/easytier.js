@@ -98,7 +98,7 @@ class EasyTierManager extends EventEmitter {
     const hostname = this._sanitizeHostname(config.hostname);
     const peers = Array.isArray(config.peers) && config.peers.length > 0
       ? config.peers.map((p) => String(p).trim()).filter(Boolean)
-      : ['tcp://78.154.103.2:10178', 'tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010'];
+      : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010'];
 
     const args = [
       '--network-name', networkName,
@@ -106,11 +106,8 @@ class EasyTierManager extends EventEmitter {
       '--hostname', hostname
     ];
 
-    if (config.isHost) {
-      args.push('--ipv4', '10.126.126.1');
-    } else {
-      args.push('-d');
-    }
+    const ipv4 = config.ipv4 || `10.126.126.${2 + Math.floor(Math.random() * 248)}`;
+    args.push('--ipv4', ipv4);
 
     for (const peer of peers) {
       args.push('--peers', peer);
@@ -120,8 +117,8 @@ class EasyTierManager extends EventEmitter {
       args.push('--latency-first');
     }
 
-    this.currentConfig = { ...config, networkName, hostname, peers };
-    this._emitLog('info', `Запуск: easytier-core --network-name "${networkName}" -d --hostname "${hostname}"`);
+    this.currentConfig = { ...config, networkName, hostname, peers, ipv4 };
+    this._emitLog('info', `Запуск: easytier-core --network-name "${networkName}" --ipv4 ${ipv4} --hostname "${hostname}"`);
 
     try {
       if (process.platform === 'win32') {

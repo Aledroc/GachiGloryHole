@@ -147,13 +147,12 @@ function getBackupConfigPath() {
 }
 
 const DEFAULT_RELAYS = [
-  'tcp://78.154.103.2:10178',
   'tcp://225284.xyz:11010',
-  'tcp://easytier.weiai.org.cn:11010'
+  'tcp://easytier.weiai.org.cn:11010',
+  'tcp://et1.fuis.top:11010'
 ];
 
 const RELAY_POOL = [
-  'tcp://78.154.103.2:10178',
   'tcp://225284.xyz:11010',
   'tcp://easytier.weiai.org.cn:11010',
   'tcp://et1.fuis.top:11010',
@@ -229,6 +228,7 @@ function getDefaultConfig() {
     setupDone: false,
     wasConnected: false,
     lastIsHost: false,
+    ipOctet: 2 + Math.floor(Math.random() * 248),
     savedRooms: []
   };
 }
@@ -245,11 +245,22 @@ function loadConfig() {
       if (fs.existsSync(cfgPath)) {
         const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
         const cfg = { ...getDefaultConfig(), ...parsed };
-        const relays = Array.isArray(cfg.relayPeers) ? cfg.relayPeers.filter(Boolean) : [];
+        const relays = Array.isArray(cfg.relayPeers)
+          ? cfg.relayPeers.filter((r) => Boolean(r) && !String(r).includes('78.154.103.2:10178'))
+          : [];
         if (relays.length === 0 || relays.every(isDeadRelay)) {
           cfg.relayPeers = [...DEFAULT_RELAYS];
-        } else if (!relays.includes('tcp://78.154.103.2:10178')) {
-          cfg.relayPeers = ['tcp://78.154.103.2:10178', ...relays];
+        } else {
+          cfg.relayPeers = relays;
+        }
+        if (!cfg.ipOctet || cfg.ipOctet < 2 || cfg.ipOctet > 250) {
+          cfg.ipOctet = 2 + Math.floor(Math.random() * 248);
+          try {
+            const serialized = JSON.stringify(cfg, null, 2);
+            fs.mkdirSync(path.dirname(getConfigPath()), { recursive: true });
+            fs.writeFileSync(getConfigPath(), serialized, 'utf8');
+            fs.writeFileSync(getBackupConfigPath(), serialized, 'utf8');
+          } catch (_) {}
         }
         return cfg;
       }
@@ -337,13 +348,15 @@ app.whenReady().then(() => {
 
   ipcMain.handle('engine:connect', async (_event, payload) => {
     try {
-      manager.start(payload);
+      const cfg = loadConfig();
+      const ipv4 = `10.126.126.${cfg.ipOctet}`;
+      manager.start({ ...payload, ipv4 });
       saveConfig({
         lastRoom: payload.networkName,
         lastSecret: payload.networkSecret || '',
         lastIsHost: Boolean(payload.isHost),
         wasConnected: true,
-        nickname: payload.hostname || loadConfig().nickname
+        nickname: payload.hostname || cfg.nickname
       });
       return { ok: true };
     } catch (err) {
@@ -566,7 +579,8 @@ app.whenReady().then(() => {
         networkSecret: startupCfg.lastSecret,
         peers: startupCfg.relayPeers,
         latencyFirst: startupCfg.latencyFirst !== false,
-        isHost: Boolean(startupCfg.lastIsHost)
+        isHost: Boolean(startupCfg.lastIsHost),
+        ipv4: `10.126.126.${startupCfg.ipOctet}`
       });
     } catch (_) {}
   }
