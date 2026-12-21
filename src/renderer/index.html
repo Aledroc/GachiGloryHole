@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GachiGloryHole</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">GGH</div>
+        <div>
+          <h1>GachiGloryHole</h1>
+          <span class="subtitle">Виртуальная LAN-сеть • EasyTier</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div id="engineBadge" class="badge badge-muted">Проверка ядра...</div>
+        <div id="statusPill" class="status-pill status-offline">
+          <span class="dot"></span>
+          <span id="statusText">Отключено</span>
+        </div>
+      </div>
+    </header>
+
+    <section id="downloadBanner" class="banner hidden">
+      <div class="banner-text">
+        <strong>Движок EasyTier не найден</strong>
+        <p id="downloadMsg">Скачайте официальный бинарник EasyTier для создания виртуальной локальной сети.</p>
+        <div class="progress-wrap hidden" id="progressWrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </div>
+      <button id="downloadBtn" class="btn btn-accent">Скачать EasyTier</button>
+    </section>
+
+    <main class="main-grid">
+      <!-- Left Panel: Room -->
+      <section class="card panel-room">
+        <h2 class="card-title">Комната</h2>
+
+        <label class="field">
+          <span>Никнейм</span>
+          <input id="nicknameInput" type="text" placeholder="Ваш ник в сети" maxlength="32" />
+        </label>
+
+        <label class="field">
+          <span>Название комнаты</span>
+          <input id="roomInput" type="text" placeholder="Например: dungeon-party" maxlength="64" />
+        </label>
+
+        <label class="field">
+          <span>Пароль комнаты</span>
+          <div class="input-group">
+            <input id="secretInput" type="password" placeholder="Секретный пароль" maxlength="64" />
+            <button id="toggleSecretBtn" class="btn btn-icon" type="button" title="Показать/скрыть пароль">👁</button>
+          </div>
+        </label>
+
+        <div class="row-actions">
+          <button id="copyInviteBtn" class="btn btn-secondary" type="button">Скопировать приглашение</button>
+          <button id="pasteInviteBtn" class="btn btn-secondary" type="button">Вставить</button>
+        </div>
+
+        <button id="connectBtn" class="btn btn-primary btn-block" type="button">Подключиться</button>
+
+        <div id="errorBox" class="error-box hidden"></div>
+
+        <details class="details-box">
+          <summary>Настройки сети</summary>
+          <div class="details-body">
+            <label class="field">
+              <span>Relay / Bootstrap серверы (по одному на строку)</span>
+              <textarea id="relaysInput" rows="2" placeholder="tcp://public.easytier.top:11010"></textarea>
+            </label>
+            <label class="checkbox-row">
+              <input id="latencyFirstInput" type="checkbox" checked />
+              <span>Приоритет минимального пинга (latency-first)</span>
+            </label>
+          </div>
+        </details>
+
+        <div class="saved-section">
+          <div class="saved-header">
+            <h3>Сохранённые комнаты</h3>
+            <button id="saveRoomBtn" class="btn btn-link" type="button">+ Сохранить текущую</button>
+          </div>
+          <div id="savedRoomsList" class="saved-list"></div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Network -->
+      <section class="card panel-network">
+        <div class="ip-card">
+          <div>
+            <div class="ip-label">Ваш виртуальный LAN IP</div>
+            <div id="localIpValue" class="ip-value">—</div>
+          </div>
+          <button id="copyIpBtn" class="btn btn-secondary" type="button" disabled>Копировать IP</button>
+        </div>
+
+        <div class="peers-header">
+          <h2 class="card-title">Друзья в сети <span id="peersCount" class="count-pill">0</span></h2>
+        </div>
+
+        <div id="peersContainer" class="peers-container">
+          <div class="empty-state">
+            Подключитесь к комнате, чтобы увидеть друзей и их виртуальные IP-адреса.
+          </div>
+        </div>
+
+        <div id="osTip" class="os-tip"></div>
+      </section>
+    </main>
+
+    <footer class="logs-drawer">
+      <div class="logs-bar" id="logsToggle">
+        <span>Логи EasyTier</span>
+        <div class="logs-bar-actions">
+          <button id="clearLogsBtn" class="btn btn-link" type="button">Очистить</button>
+          <span id="logsArrow">▲</span>
+        </div>
+      </div>
+      <div id="logsBody" class="logs-body hidden"></div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

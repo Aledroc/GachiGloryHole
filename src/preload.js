@@ -1,0 +1,21 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('ggh', {
+  checkEngine: () => ipcRenderer.invoke('engine:check'),
+  downloadEngine: () => ipcRenderer.invoke('engine:download'),
+  connect: (payload) => ipcRenderer.invoke('engine:connect', payload),
+  disconnect: () => ipcRenderer.invoke('engine:disconnect'),
+  loadConfig: () => ipcRenderer.invoke('config:load'),
+  saveConfig: (partial) => ipcRenderer.invoke('config:save', partial),
+  copyText: (text) => ipcRenderer.invoke('app:copy', text),
+  pasteText: () => ipcRenderer.invoke('app:paste'),
+  onStatus: (cb) => {
+    ipcRenderer.on('engine:status', (_e, data) => cb(data));
+  },
+  onLog: (cb) => {
+    ipcRenderer.on('engine:log', (_e, data) => cb(data));
+  },
+  onDownloadProgress: (cb) => {
+    ipcRenderer.on('engine:download-progress', (_e, data) => cb(data));
+  }
+});

@@ -1,0 +1,46 @@
+{
+  "name": "gachigloryhole",
+  "productName": "GachiGloryHole",
+  "version": "1.0.0",
+  "description": "Cross-platform virtual LAN gaming app powered by EasyTier",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "download-engine": "node scripts/download-easytier.js",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.gachigloryhole.app",
+    "productName": "GachiGloryHole",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": ["portable", "nsis"],
+      "requestedExecutionLevel": "requireAdministrator"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Network"
+    }
+  }
+}

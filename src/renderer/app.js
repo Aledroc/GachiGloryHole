@@ -1,0 +1,332 @@
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  installed: false,
+  running: false,
+  connected: false,
+  platform: '',
+  savedRooms: [],
+  logsOpen: false
+};
+
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+function showError(msg) {
+  const box = $('errorBox');
+  if (!msg) {
+    box.classList.add('hidden');
+    box.textContent = '';
+    return;
+  }
+  box.textContent = msg;
+  box.classList.remove('hidden');
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let idx = 0;
+  let val = bytes;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx++;
+  }
+  return `${val.toFixed(val >= 10 || idx === 0 ? 0 : 1)} ${units[idx]}`;
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+function renderSavedRooms() {
+  const list = $('savedRoomsList');
+  if (!state.savedRooms.length) {
+    list.innerHTML = '<div style="font-size:12px;color:#64748b;">Нет сохранённых комнат</div>';
+    return;
+  }
+  list.innerHTML = state.savedRooms.map((r, i) => `
+    <div class="saved-item">
+      <span class="saved-item-name" data-idx="${i}">${escapeHtml(r.name)}</span>
+      <button class="btn btn-link" data-del="${i}" style="color:#fca5a5;">Удалить</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.saved-item-name').forEach((el) => {
+    el.addEventListener('click', () => {
+      const room = state.savedRooms[Number(el.dataset.idx)];
+      if (!room) return;
+      $('roomInput').value = room.name;
+      $('secretInput').value = room.secret || '';
+      showToast(`Загружена комната «${room.name}»`);
+    });
+  });
+
+  list.querySelectorAll('[data-del]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const idx = Number(el.dataset.del);
+      state.savedRooms.splice(idx, 1);
+      await window.ggh.saveConfig({ savedRooms: state.savedRooms });
+      renderSavedRooms();
+    });
+  });
+}
+
+function updateStatusUI(status) {
+  state.running = Boolean(status.running);
+  state.connected = Boolean(status.connected);
+
+  const pill = $('statusPill');
+  const statusText = $('statusText');
+  const btn = $('connectBtn');
+
+  pill.classList.remove('status-offline', 'status-connecting', 'status-online');
+  if (state.connected) {
+    pill.classList.add('status-online');
+    statusText.textContent = 'В сети';
+  } else if (state.running) {
+    pill.classList.add('status-connecting');
+    statusText.textContent = 'Подключение...';
+  } else {
+    pill.classList.add('status-offline');
+    statusText.textContent = 'Отключено';
+  }
+
+  if (state.running) {
+    btn.textContent = 'Отключиться';
+    btn.classList.add('is-connected');
+  } else {
+    btn.textContent = 'Подключиться';
+    btn.classList.remove('is-connected');
+  }
+
+  const localIp = status.localIp || '';
+  $('localIpValue').textContent = localIp || '—';
+  $('copyIpBtn').disabled = !localIp;
+
+  const peers = Array.isArray(status.peers) ? status.peers : [];
+  $('peersCount').textContent = String(peers.length);
+
+  const container = $('peersContainer');
+  if (!state.running) {
+    container.innerHTML = '<div class="empty-state">Подключитесь к комнате, чтобы увидеть друзей и их виртуальные IP-адреса.</div>';
+    return;
+  }
+  if (!peers.length) {
+    container.innerHTML = '<div class="empty-state">Вы в комнате! Ожидаем подключения друзей с таким же названием и паролем...</div>';
+    return;
+  }
+
+  container.innerHTML = peers.map((p) => {
+    const ms = Math.round(p.latencyMs || 0);
+    const pingClass = ms > 0 && ms < 60 ? 'ping-good' : (ms < 140 ? 'ping-mid' : 'ping-bad');
+    const pingText = ms > 0 ? `${ms} мс` : '—';
+    const proto = p.cost && p.cost.toLowerCase().includes('relay') ? 'Relay' : (p.tunnelProto || 'P2P');
+    return `
+      <div class="peer-row">
+        <div class="peer-name">${escapeHtml(p.hostname)}</div>
+        <div class="peer-ip" data-ip="${escapeHtml(p.ipv4)}" title="Нажмите, чтобы скопировать IP">${escapeHtml(p.ipv4 || '—')}</div>
+        <div class="${pingClass}">${pingText}</div>
+        <div style="font-size:12px;color:#94a3b8;">${escapeHtml(proto)}</div>
+        <div class="peer-meta">↓ ${formatBytes(p.rxBytes)} / ↑ ${formatBytes(p.txBytes)}</div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.peer-ip').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const ip = el.dataset.ip;
+      if (!ip) return;
+      await window.ggh.copyText(ip);
+      showToast(`IP ${ip} скопирован`);
+    });
+  });
+}
+
+function appendLog(entry) {
+  const body = $('logsBody');
+  const line = document.createElement('div');
+  line.className = `log-line log-${entry.level || 'info'}`;
+  line.innerHTML = `<span class="log-ts">${escapeHtml(entry.ts)}</span>${escapeHtml(entry.message)}`;
+  body.appendChild(line);
+  if (body.children.length > 250) {
+    body.removeChild(body.firstChild);
+  }
+  body.scrollTop = body.scrollHeight;
+}
+
+function getRelays() {
+  return $('relaysInput').value
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+async function init() {
+  const [cfg, engine] = await Promise.all([
+    window.ggh.loadConfig(),
+    window.ggh.checkEngine()
+  ]);
+
+  state.installed = engine.installed;
+  state.platform = engine.platform;
+  state.savedRooms = Array.isArray(cfg.savedRooms) ? cfg.savedRooms : [];
+
+  $('nicknameInput').value = cfg.nickname || '';
+  $('roomInput').value = cfg.lastRoom || '';
+  $('secretInput').value = cfg.lastSecret || '';
+  $('relaysInput').value = (cfg.relayPeers || ['tcp://public.easytier.top:11010']).join('\n');
+  $('latencyFirstInput').checked = cfg.latencyFirst !== false;
+
+  renderSavedRooms();
+  updateStatusUI(engine.status || {});
+
+  const badge = $('engineBadge');
+  if (engine.installed) {
+    badge.textContent = 'EasyTier готов';
+    badge.className = 'badge badge-ok';
+    $('downloadBanner').classList.add('hidden');
+  } else {
+    badge.textContent = 'Нет движка';
+    badge.className = 'badge badge-warn';
+    $('downloadBanner').classList.remove('hidden');
+  }
+
+  $('osTip').textContent = engine.platform === 'win32'
+    ? 'Совет (Windows): запускайте GachiGloryHole от имени администратора — это нужно для создания виртуального сетевого адаптера WinTun.'
+    : 'Совет (Linux): для работы без sudo выполните один раз: sudo setcap cap_net_admin+ep ./easytier-core';
+
+  window.ggh.onStatus(updateStatusUI);
+  window.ggh.onLog(appendLog);
+  window.ggh.onDownloadProgress((p) => {
+    $('progressWrap').classList.remove('hidden');
+    $('downloadMsg').textContent = p.message || 'Загрузка...';
+    $('progressBar').style.width = `${p.percent || 0}%`;
+  });
+}
+
+$('downloadBtn').addEventListener('click', async () => {
+  const btn = $('downloadBtn');
+  btn.disabled = true;
+  showError('');
+  try {
+    await window.ggh.downloadEngine();
+    state.installed = true;
+    $('engineBadge').textContent = 'EasyTier готов';
+    $('engineBadge').className = 'badge badge-ok';
+    $('downloadBanner').classList.add('hidden');
+    showToast('EasyTier успешно установлен!');
+  } catch (err) {
+    showError(`Не удалось скачать EasyTier: ${err.message}`);
+    btn.disabled = false;
+  }
+});
+
+$('toggleSecretBtn').addEventListener('click', () => {
+  const input = $('secretInput');
+  input.type = input.type === 'password' ? 'text' : 'password';
+});
+
+$('copyInviteBtn').addEventListener('click', async () => {
+  const room = $('roomInput').value.trim();
+  const secret = $('secretInput').value.trim();
+  if (!room) return showError('Сначала введите название комнаты');
+  await window.ggh.copyText(`GGH:${room}:${secret}`);
+  showToast('Приглашение скопировано!');
+});
+
+$('pasteInviteBtn').addEventListener('click', async () => {
+  const text = (await window.ggh.pasteText()).trim();
+  if (!text.startsWith('GGH:')) {
+    return showError('В буфере обмена нет приглашения формата GGH:комната:пароль');
+  }
+  const [, room, ...rest] = text.split(':');
+  $('roomInput').value = room || '';
+  $('secretInput').value = rest.join(':') || '';
+  showError('');
+  showToast(`Вставлена комната «${room}»`);
+});
+
+$('copyIpBtn').addEventListener('click', async () => {
+  const ip = $('localIpValue').textContent.trim();
+  if (!ip || ip === '—') return;
+  await window.ggh.copyText(ip);
+  showToast(`IP ${ip} скопирован`);
+});
+
+$('saveRoomBtn').addEventListener('click', async () => {
+  const name = $('roomInput').value.trim();
+  const secret = $('secretInput').value.trim();
+  if (!name) return showError('Введите название комнаты для сохранения');
+  const existing = state.savedRooms.find((r) => r.name === name);
+  if (existing) {
+    existing.secret = secret;
+  } else {
+    state.savedRooms.unshift({ name, secret });
+  }
+  await window.ggh.saveConfig({ savedRooms: state.savedRooms });
+  renderSavedRooms();
+  showToast(`Комната «${name}» сохранена`);
+});
+
+$('connectBtn').addEventListener('click', async () => {
+  showError('');
+  if (state.running) {
+    await window.ggh.disconnect();
+    return;
+  }
+
+  const nickname = $('nicknameInput').value.trim() || 'Player';
+  const networkName = $('roomInput').value.trim();
+  const networkSecret = $('secretInput').value.trim();
+  const peers = getRelays();
+  const latencyFirst = $('latencyFirstInput').checked;
+
+  if (!networkName) {
+    return showError('Введите название комнаты');
+  }
+
+  await window.ggh.saveConfig({
+    nickname,
+    lastRoom: networkName,
+    lastSecret: networkSecret,
+    relayPeers: peers.length ? peers : ['tcp://public.easytier.top:11010'],
+    latencyFirst
+  });
+
+  const res = await window.ggh.connect({
+    hostname: nickname,
+    networkName,
+    networkSecret,
+    peers,
+    latencyFirst
+  });
+
+  if (!res.ok) {
+    showError(res.error || 'Не удалось подключиться');
+  }
+});
+
+$('logsToggle').addEventListener('click', (e) => {
+  if (e.target.id === 'clearLogsBtn') return;
+  state.logsOpen = !state.logsOpen;
+  $('logsBody').classList.toggle('hidden', !state.logsOpen);
+  $('logsArrow').textContent = state.logsOpen ? '▼' : '▲';
+});
+
+$('clearLogsBtn').addEventListener('click', () => {
+  $('logsBody').innerHTML = '';
+});
+
+init();
