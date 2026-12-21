@@ -98,20 +98,22 @@ function initSnow() {
   }
 
   function frame() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const f of flakes) {
-      f.y += f.speed;
-      f.drift += 0.012;
-      f.x += Math.sin(f.drift) * 0.35;
-      if (f.y > canvas.height + 16) {
-        f.y = -16;
-        f.x = Math.random() * canvas.width;
+    if (!document.hidden) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const f of flakes) {
+        f.y += f.speed;
+        f.drift += 0.012;
+        f.x += Math.sin(f.drift) * 0.35;
+        if (f.y > canvas.height + 16) {
+          f.y = -16;
+          f.x = Math.random() * canvas.width;
+        }
+        if (f.x > canvas.width + 16) f.x = -16;
+        if (f.x < -16) f.x = canvas.width + 16;
+        ctx.font = `${Math.round(f.size)}px monospace`;
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.glyph, f.x, f.y);
       }
-      if (f.x > canvas.width + 16) f.x = -16;
-      if (f.x < -16) f.x = canvas.width + 16;
-      ctx.font = `${Math.round(f.size)}px monospace`;
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.glyph, f.x, f.y);
     }
     requestAnimationFrame(frame);
   }

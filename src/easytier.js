@@ -287,7 +287,8 @@ class EasyTierManager extends EventEmitter {
     }
 
     const cleanLocalIp = typeof localIp === 'string' ? localIp.split('/')[0] : '';
-    const connected = Boolean(cleanLocalIp || peerId);
+    const remoteCount = peers.filter((p) => !p.isLocal).length;
+    const connected = Boolean(cleanLocalIp && remoteCount > 0);
 
     const visiblePeers = peers.filter((p) => {
       if (p.isLocal) return true;
