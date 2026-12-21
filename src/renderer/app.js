@@ -196,11 +196,11 @@ async function refreshSetupBanner() {
   const msg = $('setupMsg');
   const btn = $('setupActionBtn');
 
-  if (sys.platform === 'win32' && !sys.isAdmin) {
+  if (sys.platform === 'win32' && !sys.isAdmin && !sys.setupDone) {
     state.setupMode = 'admin';
-    title.textContent = 'Требуются права администратора';
-    msg.textContent = 'Нужны для создания виртуального адаптера WinTun и настройки Брандмауэра Windows.';
-    btn.textContent = 'Запустить от имени админа';
+    title.textContent = 'Первоначальная настройка (1 раз)';
+    msg.textContent = 'Один раз нужны права администратора для настройки Брандмауэра Windows. Дальше приложение будет запускаться обычно в трее.';
+    btn.textContent = 'Настроить от имени админа';
     btn.disabled = false;
     banner.classList.remove('hidden');
   } else if (sys.platform === 'win32' && sys.isAdmin && !sys.setupDone && state.installed) {

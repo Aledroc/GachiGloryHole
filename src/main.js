@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, clipboard, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, shell, dialog, Tray, Menu, nativeImage } = require('electron');
 const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -53,6 +53,66 @@ process.on('uncaughtException', (err) => {
 
 let mainWindow = null;
 let manager = null;
+let tray = null;
+let isQuitting = false;
+
+const TRAY_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAWElEQVR42mNkoBAwUqifAW8+g4GB4f///wyMjIwM////ZyAGMDExMRAFGIGYkRFHAFVQwj0AZQ6GAQ8fPmRgYGBgYGRkZGBmZmagNWD4T8I+A958hkGMAgC+bB2h4s8L9gAAAABJRU5ErkJggg==';
+
+function createTray() {
+  if (tray) return;
+  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+  tray = new Tray(icon);
+  tray.setToolTip('GachiGloryHole');
+
+  const updateMenu = () => {
+    const login = app.getLoginItemSettings();
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: 'Открыть GachiGloryHole',
+        click: () => {
+          if (mainWindow) {
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        }
+      },
+      {
+        label: 'Автозапуск с системой',
+        type: 'checkbox',
+        checked: Boolean(login.openAtLogin),
+        click: (menuItem) => {
+          app.setLoginItemSettings({
+            openAtLogin: menuItem.checked,
+            args: ['--hidden']
+          });
+          updateMenu();
+        }
+      },
+      { type: 'separator' },
+      {
+        label: 'Выход',
+        click: () => {
+          isQuitting = true;
+          if (manager) manager.stop();
+          app.quit();
+        }
+      }
+    ]);
+    tray.setContextMenu(contextMenu);
+  };
+
+  tray.on('click', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  updateMenu();
+}
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -107,11 +167,13 @@ function saveConfig(partial) {
 }
 
 function createWindow() {
+  const startHidden = process.argv.includes('--hidden');
   mainWindow = new BrowserWindow({
     width: 1020,
     height: 700,
     minWidth: 860,
     minHeight: 600,
+    show: !startHidden,
     backgroundColor: '#0d0f17',
     title: 'GachiGloryHole',
     autoHideMenuBar: true,
@@ -124,6 +186,13 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -349,6 +418,7 @@ app.whenReady().then(() => {
     return { ok: true };
   });
 
+  createTray();
   createWindow();
 
   if (app.isPackaged && autoUpdater) {
@@ -365,10 +435,13 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
   if (manager) manager.stop();
 });
 
 app.on('window-all-closed', () => {
-  if (manager) manager.stop();
-  if (process.platform !== 'darwin') app.quit();
+  if (isQuitting) {
+    if (manager) manager.stop();
+    if (process.platform !== 'darwin') app.quit();
+  }
 });
