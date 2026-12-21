@@ -30,6 +30,8 @@ jobs:
         run: npm install
 
       - name: Download EasyTier binary
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run download-engine
 
       - name: Build Windows installers
