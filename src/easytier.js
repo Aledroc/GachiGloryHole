@@ -14,6 +14,11 @@ class EasyTierManager extends EventEmitter {
     this.running = false;
     this.connected = false;
     this.stopping = false;
+    this.startedAt = Date.now();
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
     this.currentConfig = null;
     this.lastStatus = this._emptyStatus();
   }
@@ -98,7 +103,7 @@ class EasyTierManager extends EventEmitter {
     const hostname = this._sanitizeHostname(config.hostname);
     const peers = Array.isArray(config.peers) && config.peers.length > 0
       ? config.peers.map((p) => String(p).trim()).filter(Boolean)
-      : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010'];
+      : ['tcp://225284.xyz:11010', 'tcp://easytier.weiai.org.cn:11010', 'tcp://et1.fuis.top:11010', 'tcp://183.230.36.171:11010'];
 
     const args = [
       '--network-name', networkName,
@@ -138,6 +143,11 @@ class EasyTierManager extends EventEmitter {
     this.running = true;
     this.connected = false;
     this.stopping = false;
+    this.startedAt = Date.now();
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
     this.lastStatus = {
       ...this._emptyStatus(),
       running: true,
@@ -172,11 +182,22 @@ class EasyTierManager extends EventEmitter {
 
     child.on('exit', (code, signal) => {
       const wasStopping = this.stopping;
+      const savedConfig = this.currentConfig;
+      const uptimeMs = Date.now() - (this.startedAt || 0);
       this._emitLog('info', `EasyTier остановлен (code=${code}, signal=${signal || 'none'})`);
       if (!wasStopping && code !== 0) {
         this._cleanup(`EasyTier завершился с ошибкой (код ${code}). Проверьте права администратора и логи.`);
       } else {
         this._cleanup('');
+      }
+      if (!wasStopping && uptimeMs > 5000 && savedConfig) {
+        this._emitLog('warn', 'Соединение оборвалось — автопереподключение через 3 сек...');
+        this.restartTimer = setTimeout(() => {
+          this.restartTimer = null;
+          if (!this.running && !this.stopping) {
+            try { this.start(savedConfig); } catch (_) {}
+          }
+        }, 3000);
       }
     });
 
@@ -322,6 +343,11 @@ class EasyTierManager extends EventEmitter {
     this.running = false;
     this.connected = false;
     this.stopping = false;
+    this.startedAt = Date.now();
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
     this.lastStatus = { ...this._emptyStatus(), lastError };
     this.emit('status-update', this.lastStatus);
   }

@@ -166,7 +166,8 @@ function getBackupConfigPath() {
 const DEFAULT_RELAYS = [
   'tcp://225284.xyz:11010',
   'tcp://easytier.weiai.org.cn:11010',
-  'tcp://et1.fuis.top:11010'
+  'tcp://et1.fuis.top:11010',
+  'tcp://183.230.36.171:11010'
 ];
 
 const RELAY_POOL = [
