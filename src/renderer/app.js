@@ -487,10 +487,17 @@ $('connectBtn').addEventListener('click', async () => {
 });
 
 $('logsToggle').addEventListener('click', (e) => {
-  if (e.target.id === 'clearLogsBtn') return;
+  if (e.target.id === 'clearLogsBtn' || e.target.id === 'copyLogsBtn') return;
   state.logsOpen = !state.logsOpen;
   $('logsBody').classList.toggle('hidden', !state.logsOpen);
   $('logsArrow').textContent = state.logsOpen ? '▼' : '▲';
+});
+
+$('copyLogsBtn').addEventListener('click', async () => {
+  const lines = Array.from($('logsBody').children).map((el) => el.textContent).join('\n');
+  if (!lines) return showToast('Логи пусты');
+  await window.ggh.copyText(lines);
+  showToast('Логи скопированы');
 });
 
 $('clearLogsBtn').addEventListener('click', () => {
