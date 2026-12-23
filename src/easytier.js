@@ -177,12 +177,14 @@ class EasyTierManager extends EventEmitter {
     child.stderr.on('data', (chunk) => handleOutput('warn', chunk));
 
     child.on('error', (err) => {
+      if (this.process !== child) return;
       const msg = `Ошибка запуска EasyTier: ${err.message}`;
       this._emitLog('error', msg);
       this._cleanup(msg);
     });
 
     child.on('exit', (code, signal) => {
+      if (this.process !== child) return;
       const wasStopping = this.stopping;
       const savedConfig = this.currentConfig;
       const uptimeMs = Date.now() - (this.startedAt || 0);
