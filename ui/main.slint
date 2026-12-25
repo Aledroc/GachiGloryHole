@@ -1,0 +1,683 @@
+
+import { Button, CheckBox, LineEdit, TextEdit, VerticalBox, HorizontalBox, ScrollView, ListView } from "std-widgets.slint";
+export struct Peer {
+    hostname: string,
+    ipv4: string,
+    lat_ms: string,
+}
+export struct SavedRoomItem {
+    username: string,
+    network-name: string,
+    invite: string,
+}
+export component MainWindow inherits Window {
+    title: "GachiGloryHole Twilight";
+    background: #090c14;
+    icon: @image-url("./assets/icon.png");
+
+    min-height: root.saved-rooms.length == 0 ? 700px : 800px;
+    min-width: 970px;
+
+    animate height {
+        duration: 300ms;
+        easing: cubic-bezier(0.25, 0.1, 0.25, 1.0);
+    }
+
+    // Application state
+    in-out property <string> status: "В раздевалке";
+    in-out property <string> local-ip: "—";
+    in-out property <string> active-room: "";
+    in-out property <string> peer-count: "0";
+    in-out property <string> error-message: "";
+    in-out property <string> logs: "";
+    in-out property <bool> connected: false;
+    in-out property <string> ipv4: "";
+    in-out property <string> relays: "";
+    in-out property <[Peer]> peers: [];
+    in-out property <string> nickname: "";
+    in-out property <string> network-name: "";
+    in-out property <string> secret: "";
+    in-out property <[SavedRoomItem]> saved-rooms: [];
+
+    // UI -> Rust callbacks
+    callback connect-requested(
+        string, // hostname
+        string, // network name
+        string, // secret
+        string, // ipv4
+        string  // peers
+    );
+    callback create-room-requested(
+        string,
+        string,
+        string,
+        string,
+        string
+    );
+    callback disconnect-requested();
+    callback join-invite-requested();
+    callback copy-invite-requested(string, string, string);
+    callback copy-ip-requested(string);
+    callback save-room-requested(string, string, string, string);
+    callback load-saved-room-requested(string, string);
+    callback delete-saved-room-requested(string);
+    callback clear-logs-requested();
+    callback copy-logs-requested();
+
+    VerticalBox {
+        spacing: 8px;
+
+        // Header
+        Rectangle {
+            height: 66px;
+            background: #0f1626;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #263248;
+
+            HorizontalBox {
+                padding: 12px;
+                spacing: 12px;
+                alignment: LayoutAlignment.start;
+
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 10px;
+                    background: #172d4a;
+
+                    Text {
+                        text: "GGH";
+                        color: #7dd3fc;
+                        font-size: 15px;
+                        font-weight: 800;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                VerticalBox {
+                    padding: 0px;
+                    spacing: 2px;
+                    alignment: center;
+
+                    Text {
+                        text: "GachiGloryHole";
+                        color: #f1f5f9;
+                        font-size: 18px;
+                        font-weight: 700;
+                    }
+
+                    Text {
+                        text: "TWILIGHT • EasyTier LAN";
+                        color: #94a3b8;
+                        font-size: 10px;
+                    }
+                }
+
+                HorizontalBox {
+                    alignment: LayoutAlignment.center;
+                    spacing: 10px;
+
+                    Text {
+                        text: "EasyTier";
+                        vertical-alignment: TextVerticalAlignment.center;
+                        color: #94a3b8;
+                        font-size: 12px;
+                    }
+
+                    Rectangle {
+                        width: 1px;
+                        height: 24px;
+                        background: #334155;
+                    }
+
+                    Text {
+                        text: root.status;
+                        vertical-alignment: TextVerticalAlignment.center;
+                        color: root.connected ? #86efac : #94a3b8;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                }
+            }
+        }
+
+        // Main content
+        HorizontalBox {
+            height: root.saved-rooms.length == 0 ? 510px : 610px;
+            padding: 0px;
+            spacing: 8px;
+
+            // Left panel
+            Rectangle {
+                width: 340px;
+                background: #0f1626;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: #263248;
+
+                VerticalBox {
+                    padding: 16px;
+                    spacing: 8px;
+
+                    HorizontalBox {
+                        alignment: LayoutAlignment.space-between;
+                        padding: 0px;
+                        spacing: 0px;
+
+                        Text {
+                            text: "Качалка";
+                            vertical-alignment: TextVerticalAlignment.center;
+                            color: #f1f5f9;
+                            font-size: 16px;
+                            font-weight: 700;
+                        }
+                    }
+
+                    Text {
+                        text: "Имя бойца";
+                        color: #94a3b8;
+                        font-size: 11px;
+                    }
+
+                    nickname := LineEdit {
+                        placeholder-text: "Billy / Van / Jabroni";
+                        text <=> root.nickname;
+                    }
+
+                    Text {
+                        text: "Название комнаты";
+                        color: #94a3b8;
+                        font-size: 11px;
+                    }
+
+                    room := LineEdit {
+                        placeholder-text: "winter-dungeon-300";
+                        text <=> root.network-name;
+                    }
+
+                    Text {
+                        text: "Секретный ключ";
+                        color: #94a3b8;
+                        font-size: 11px;
+                    }
+
+                    secret := LineEdit {
+                        placeholder-text: "Пароль комнаты";
+                        input-type: password;
+                        text <=> root.secret;
+                    }
+
+                    HorizontalBox {
+                        spacing: 8px;
+                        alignment: LayoutAlignment.stretch;
+                        height: 48px;
+                        padding: 8px;
+
+                        Button {
+                            text: "♂ Создать";
+                            clicked => {
+                                root.create-room-requested(
+                                    nickname.text,
+                                    room.text,
+                                    secret.text,
+                                    root.ipv4,
+                                    root.relays
+                                );
+                            }
+                        }
+
+                        Button {
+                            text: root.connected ? "♂Отключиться" : "♂ Войти";
+                            primary: true;
+                            clicked => {
+                                if (root.connected) {
+                                    root.disconnect-requested();
+                                } else {
+                                    root.connect-requested(
+                                        nickname.text,
+                                        room.text,
+                                        secret.text,
+                                        root.ipv4,
+                                        root.relays
+                                    );
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: #263248;
+                    }
+
+                    Text {
+                        text: "Или по инвайту";
+                        color: #64748b;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                    }
+
+
+                    Button {
+                        text: "Ворваться";
+                        clicked => {
+                            root.join-invite-requested();
+                        }
+                    }
+
+
+                    Button {
+                        text: "📋 Позвать братьев";
+                        clicked => {
+                            root.copy-invite-requested(
+                            room.text,
+                            secret.text,
+                            root.relays);
+                        }
+                    }
+
+                    Rectangle {
+                        background: root.error-message != "" ?  #3b1725: #00000000;
+                        border-radius: 8px;
+
+                        Text {
+                            text: root.error-message != "" ? root.error-message : "Ворваться вставляет приглашение из буфера обмена";
+                            color: root.error-message != "" ? #fda4af : #64748b;
+                            wrap: word-wrap;
+                            font-size: 11px;
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: #263248;
+                    }
+
+                    // Saved rooms
+                    HorizontalBox {
+                        height: 30px;
+                        padding: 0px;
+                        alignment: center;
+
+                        Text {
+                            text: "★ Любимые качалки";
+                            vertical-alignment: TextVerticalAlignment.center;
+                            color: #fbbf24;
+                            font-size: 12px;
+                            font-weight: 600;
+                        }
+
+                        Button {
+                            text: "+ В избранное  ";
+                            clicked => {
+                                root.save-room-requested(
+                                    root.nickname,
+                                    root.network-name,
+                                    root.secret,
+                                    root.relays
+                                );
+                            }
+                        }
+                    }
+
+                    if root.saved-rooms.length == 0 : Text {
+                        text: "Сохранённых комнат пока нет";
+                        color: #64748b;
+                        font-size: 11px;
+                    }
+
+                    if root.saved-rooms.length > 0 : ListView {
+                        for saved_room in root.saved-rooms:
+                            Rectangle {
+                                height: 48px;
+                                background: #111b2d;
+                                border-radius: 8px;
+
+                                HorizontalBox {
+                                    alignment: LayoutAlignment.space-between;
+
+                                    TouchArea {
+                                        clicked => {
+                                            root.load-saved-room-requested(
+                                                saved_room.username,
+                                                saved_room.invite
+                                            );
+                                        }
+
+                                        VerticalBox {
+                                            padding: 6px;
+                                            spacing: 2px;
+
+                                            Text {
+                                                text: saved_room.network-name;
+                                                color: #f1f5f9;
+                                                font-size: 12px;
+                                            }
+
+                                            Text {
+                                                text: saved_room.username;
+                                                color:  #94a3b8;
+                                                font-size: 10px;
+                                                font-weight: 600;
+                                            }
+                                        }
+                                    }
+                                    Button {
+                                        text: "×";
+                                        clicked => {
+                                            root.delete-saved-room-requested(saved_room.invite);
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+            }
+
+            // Right dashboard
+            Rectangle {
+                background: #0f1626;
+                border-radius: 10px;
+                border-width: 1px;
+                min-width: 600px;
+                border-color: #263248;
+
+                VerticalBox {
+                    min-width: 600px;
+                    padding: 16px;
+                    spacing: 8px;
+
+                    // IP card
+                    Rectangle {
+                        height: 112px;
+                        background: #142b48;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: #25618a;
+
+                        HorizontalBox {
+                            padding: 16px;
+                            alignment: LayoutAlignment.stretch;
+
+                            VerticalBox {
+                                spacing: 5px;
+
+                                Text {
+                                    text: "Твой виртуальный LAN IP";
+                                    color: #bae6fd;
+                                    font-size: 12px;
+                                }
+
+                                TouchArea {
+                                    clicked => {
+                                        root.copy-ip-requested(root.local_ip);
+                                    }
+
+                                    Text {
+                                        text: root.local_ip;
+                                        color: #ffffff;
+                                        font-size: 28px;
+                                        font-weight: 700;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.active-room == "" ? "Не подключён к комнате" : "♂ Качалка: " + root.active-room;
+                                    color: #fbbf24;
+                                    font-size: 11px;
+                                }
+                            }
+                        }
+                    }
+
+                    // Peers header
+                    HorizontalBox {
+                        min-height: 20px;
+                        padding: 0px;
+                        alignment: center;
+
+                        Text {
+                            text: "Братья в качалке";
+                            color: #f1f5f9;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+
+                        Rectangle {
+                            width: 28px;
+                            height: 22px;
+                            background: #17334d;
+                            border-radius: 10px;
+
+                            Text {
+                                text: root.peer-count;
+                                color: #bae6fd;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Peer list
+                    Rectangle {
+                        background: #0b1120;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: #263248;
+
+                        if root.peers.length == 0 : VerticalBox {
+                            alignment: center;
+                            padding: 16px;
+                            spacing: 10px;
+
+                            Text {
+                                text: root.connected
+                                    ? ""
+                                    : "Welcome to the Winter Gym, buddy!";
+                                color: #fbbf24;
+                                font-size: 14px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+
+                            Text {
+                                text: root.connected
+                                    ? "Пока никого нет. Ждём братьев..."
+                                    : "Создай комнату или ворвись по инвайту, чтобы увидеть друзей и их виртуальные IP.";
+                                color: #94a3b8;
+                                font-size: 12px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        ScrollView {
+                            VerticalLayout {
+                                spacing: 8px;
+                                for peer in root.peers: Rectangle {
+                                    height: 60px;
+                                    background: #111b2d;
+                                    border-radius: 8px;
+                                    border-width: 1px;
+                                    border-color: #263248;
+
+                                    TouchArea {
+                                        clicked => {
+                                            root.copy-ip-requested(peer.ipv4);
+                                        }
+
+                                        HorizontalBox {
+                                            padding: 10px;
+                                            spacing: 8px;
+
+                                            Rectangle {
+                                                width: 36px;
+                                                height: 36px;
+                                                background: #19334a;
+                                                border-radius: 18px;
+
+                                                Text {
+                                                    text: "♂";
+                                                    color: #7dd3fc;
+                                                    font-size: 17px;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+
+                                            HorizontalBox {
+                                                alignment: LayoutAlignment.space-between;
+                                                padding: 0px;
+                                                spacing: 0px;
+                                                VerticalBox {
+                                                    alignment: center;
+                                                    padding: 0px;
+                                                    padding-right: 10px;
+                                                    spacing: 3px;
+
+                                                    Text {
+                                                        text: peer.hostname;
+                                                        color: #f1f5f9;
+                                                        font-size: 13px;
+                                                        font-weight: 600;
+                                                    }
+
+                                                    Text {
+                                                        text: peer.ipv4;
+                                                        color: #94a3b8;
+                                                        font-size: 12px;
+                                                    }
+                                                }
+                                                Text {
+                                                    text: peer.lat_ms == "-" ? "Локальный узел" : peer.lat_ms + " ms";
+                                                    vertical-alignment: TextVerticalAlignment.center;
+                                                    color: peer.lat_ms == "-"
+                                                            ? #64748b
+                                                            : (
+                                                                (peer.lat_ms).to-float() < 150
+                                                                    ? #4ade80
+                                                                    : ((peer.lat_ms).to-float() < 250
+                                                                        ? #fbbf24
+                                                                        : #f87171)
+                                                            );
+                                                    font-size: 11px;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Logs drawer
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 95px;
+            background: #0f1626;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: #263248;
+
+            VerticalBox {
+                alignment: LayoutAlignment.stretch;
+                min-height: 0px;
+                padding: 8px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 0px;
+
+                HorizontalBox {
+                    height: 30px;
+                    padding: 0px;
+                    padding-left: 0px;
+                    spacing: 8px;
+                    alignment: LayoutAlignment.space-between;
+
+                    Text {
+                        text: "Логи EasyTier";
+                        vertical-alignment: TextVerticalAlignment.center;
+                        color: #cbd5e1;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+
+                    HorizontalBox {
+                        alignment: LayoutAlignment.stretch;
+                        padding: 0px;
+                        Button {
+                            icon-size: 10px;
+                            max-height: 0px;
+                            text: "Копировать";
+                            clicked => {
+                                root.copy-logs-requested();
+                            }
+                        }
+
+                        Button {
+                            text: "Очистить";
+                            clicked => {
+                                root.clear-logs-requested();
+                            }
+                        }
+                    }
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    horizontal-stretch: 1;
+
+                    vertical-scrollbar-policy: always-on;
+                    horizontal-scrollbar-policy: always-off;
+
+                    content-height: log_text.preferred-height;
+
+                    content-y: min(0px, self.visible-height - self.content-height);
+
+                    log_text := Text {
+                        text: root.logs;
+                        color: #94a3b8;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                        width: parent.width;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GghTray inherits SystemTrayIcon {
+    icon: @image-url("./assets/icon.png");
+    tooltip: "GachiGloryHole Twilight";
+    title: "GachiGloryHole";
+
+    clicked => {
+        open-requested();
+    }
+
+    Menu {
+        MenuItem {
+            title: "Открыть";
+            activated => {
+                root.open-requested();
+            }
+        }
+
+        MenuItem {
+            title: "Выход";
+            activated => {
+                root.quit-requested();
+            }
+        }
+    }
+
+    callback open-requested();
+    callback quit-requested();
+}
